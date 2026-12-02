@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { readPresetPack } from '@shared/visualizer'
 
 /**
- * The MilkDrop presets the app ships (lib/milkdrop.ts loads `butterchurn-presets`' `minimal`
- * pack): every one must run as WebAssembly, since the views that draw them refuse `new Function`
+ * The MilkDrop presets the app ships (lib/milkdrop.ts loads `butterchurn-presets`' `all`
+ * pack, 472 presets): every one must run as WebAssembly, since the views that draw them refuse `new Function`
  * (renderer-csp.test.ts). A pack update that brought back the other kind fails here first.
  */
 
@@ -18,10 +18,10 @@ describe('the MilkDrop presets we ship', () => {
     // The pack is a browser bundle that names its global `self`.
     const global = globalThis as { self?: unknown }
     global.self ??= globalThis
-    const pack = require('butterchurn-presets/dist/minimal.min.js') as unknown
+    const pack = require('butterchurn-presets/dist/all.js') as unknown
     const presets = readPresetPack(pack)
     const raw = (pack as { default?: Record<string, unknown> }).default ?? {}
-    expect(presets.length).toBeGreaterThan(20)
+    expect(presets.length).toBeGreaterThan(400)
     expect(presets).toHaveLength(Object.keys(raw).length)
   })
 

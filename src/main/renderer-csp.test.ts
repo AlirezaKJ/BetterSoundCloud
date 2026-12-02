@@ -23,6 +23,8 @@ const EXCEPTIONS: Record<string, string> = {
   // Both draw MilkDrop (Butterchurn), whose presets compile to WebAssembly.
   showcase: WASM(ARTWORK(STANDARD)),
   'visual-view': WASM(ARTWORK(STANDARD)),
+  // MilkDrop behind the page: its presets, and no artwork.
+  'visual-backdrop': WASM(STANDARD),
   audio: WASM(STANDARD),
   // The playing track's artwork, on the Discord card's preview and the Background's tile.
   settings: ARTWORK(STANDARD)

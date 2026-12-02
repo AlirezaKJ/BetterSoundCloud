@@ -551,6 +551,23 @@ export const SETTINGS = {
     group: 'SoundCloud’s page',
     help: 'Puts SoundCloud’s page back to 100%.'
   },
+  // ↓ for the next preset and ↑ for the one before, as in the showcase and the view of its own.
+  'shortcuts.backdropNextPreset': {
+    kind: 'keys',
+    default: 'CommandOrControl+Alt+Down',
+    label: 'Next preset behind the page',
+    section: 'shortcuts',
+    group: 'Visualizer',
+    help: 'Moves MilkDrop behind the page on to another preset, and shows its name.'
+  },
+  'shortcuts.backdropPreviousPreset': {
+    kind: 'keys',
+    default: 'CommandOrControl+Alt+Up',
+    label: 'Previous preset behind the page',
+    section: 'shortcuts',
+    group: 'Visualizer',
+    help: 'Goes back to the preset before.'
+  },
   'shortcuts.focusNext': {
     kind: 'keys',
     default: 'F6',

@@ -13,6 +13,8 @@
   import type { MilkdropChange, VisualWave } from '@shared/visualizer'
   import { startMilkdrop } from './milkdrop'
   import type { Milkdrop } from './milkdrop'
+  import { createGlow } from './glow'
+  import type { Glow } from './glow'
 
   /*
    * MilkDrop, drawn (CLAUDE.md §22): Butterchurn's WebGL renderer playing MilkDrop's presets from
@@ -49,6 +51,14 @@
      * shaded by.
      */
     hidden?: boolean
+    /**
+     * Its light alone, black taken out (lib/glow.ts): for behind SoundCloud's page, where what is
+     * not light must be the glass under the window. MilkDrop then draws into a canvas of its own,
+     * out of the document, and this one shows it through the pass.
+     */
+    glow?: boolean
+    /** Its opacity once drawn, 0 to 1: how strongly it shows. */
+    strength?: number
     /** The preset showing, by name, each time it changes. */
     onpreset?: (name: string) => void
     /** It could not start. */
@@ -60,6 +70,8 @@
     running,
     shade = false,
     hidden = false,
+    glow = false,
+    strength = 1,
     onpreset,
     onfail
   }: Props = $props()
@@ -78,6 +90,9 @@
   let drawn = $state(false)
 
   let milkdrop: Milkdrop | null = null
+  /** With `glow`: the canvas MilkDrop draws into, and the pass that shows it. */
+  let source: HTMLCanvasElement | null = null
+  let glowPass: Glow | null = null
   let order: number[] = []
   /** Where in `order` the preset wanted now is. */
   let at = 0
@@ -108,7 +123,23 @@
     const size = milkdropRenderSize(window.innerWidth, window.innerHeight)
     target.width = size.width
     target.height = size.height
-    startMilkdrop(target, size.width, size.height).then(
+    let drawInto = target
+    if (glow) {
+      glowPass = createGlow(target)
+      if (!glowPass) {
+        console.warn('[milkdrop] no WebGL 2 for its light alone')
+        status = 'failed'
+        onfail?.()
+        stop()
+        return
+      }
+      glowPass.resize(size.width, size.height)
+      source = document.createElement('canvas')
+      source.width = size.width
+      source.height = size.height
+      drawInto = source
+    }
+    startMilkdrop(drawInto, size.width, size.height).then(
       async (started) => {
         if (!alive) {
           started.visualizer.loseGLContext()
@@ -144,6 +175,9 @@
       // Its WebGL context goes now, not whenever the garbage collector gets to it.
       milkdrop?.visualizer.loseGLContext()
       milkdrop = null
+      glowPass?.dispose()
+      glowPass = null
+      source = null
     }
   })
 
@@ -235,6 +269,8 @@
     milkdrop.visualizer.render({
       audioLevels: { timeByteArray: mixed, timeByteArrayL: left, timeByteArrayR: right }
     })
+    // Its frame is still in the canvas until this task ends: show it as light alone.
+    if (glowPass && source) glowPass.draw(source)
     if (!drawn) drawn = true
   }
 
@@ -245,6 +281,11 @@
     if (size.width === canvas.width && size.height === canvas.height) return
     canvas.width = size.width
     canvas.height = size.height
+    if (source) {
+      source.width = size.width
+      source.height = size.height
+    }
+    glowPass?.resize(size.width, size.height)
     milkdrop.visualizer.setRendererSize(size.width, size.height)
     // Resizing clears the canvas: draw again even while paused.
     previewUntil = performance.now() + 100
@@ -257,6 +298,7 @@
     bind:this={canvas}
     class:shade
     class:drawn={drawn && !hidden}
+    style:--strength={strength}
     aria-hidden="true"
     data-bsc-visualizer
     data-look="milkdrop"
@@ -278,7 +320,7 @@
   }
 
   canvas.drawn {
-    opacity: 1;
+    opacity: var(--strength, 1);
   }
 
   canvas.shade {

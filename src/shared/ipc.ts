@@ -156,7 +156,10 @@ export const CH = {
   visualViewToggle: 'visualizer:view-toggle',
   visualViewClose: 'visualizer:view-close',
   visualViewLook: 'visualizer:view-look',
-  visualViewState: 'visualizer:view-state'
+  visualViewState: 'visualizer:view-state',
+  // main -> the Visualizer behind the page: move MilkDrop on (+1) or back (-1) a preset, from its
+  // shortcuts or the right-click menu.
+  visualBackdropStep: 'visualizer:backdrop-step'
 } as const
 
 /** What a change to a plugin answers: every row as it now is, and why it failed if it did. */
@@ -397,6 +400,12 @@ export type ChromeApi = {
   nudgeLyrics(seconds: number): void
   /** Whether the lyrics pane is open: on the player-bar buttons' load and on every change. */
   onLyricsShown(cb: (shown: boolean) => void): () => void
+
+  /**
+   * The Visualizer behind the page only: step MilkDrop's preset, +1 or -1, when its shortcut is
+   * pressed or the right-click menu asks.
+   */
+  onVisualBackdropStep(cb: (by: number) => void): () => void
 
   /** Take the window full screen with the showcase. From the player-bar button. */
   openShowcase(): void

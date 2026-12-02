@@ -202,20 +202,21 @@ There is no BrowserWindow. `createShell()` builds a frameless `BaseWindow` and s
 `WebContentsView`s in it. Our UI is never injected into SoundCloud's page; it is drawn in separate
 views composited above it. Everything is held on the `Shell` object (`src/main/window.ts`).
 
-| `Shell` field | Renderer entry          | Preload       | Lifetime                                                                                                                                                                                                        |
-| ------------- | ----------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`      | `renderer/header`       | `chrome.cjs`  | Always. Hidden (`setVisible(false)`) while SoundCloud owns the top, except while Settings is open                                                                                                               |
-| `content`     | soundcloud.com          | `content.cjs` | Always. Loads `https://soundcloud.com/discover` once Widevine is ready (`loadSoundCloud`)                                                                                                                       |
-| `settings`    | `renderer/settings`     | `chrome.cjs`  | Created on open, destroyed on close (`toggleSettings`/`closeSettings`); a page over everything below our bar, which shows while it is open                                                                      |
-| `onboarding`  | `renderer/onboarding`   | `chrome.cjs`  | Exists while the first-run welcome is open (`openOnboarding`/`closeOnboarding`): on a profile's first launch, and from Settings → About; a page below our bar, like Settings, which opens above it              |
-| `embedded`    | `renderer/embedded`     | `chrome.cjs`  | Exists while `appearance.hideMenuBar` is on; window buttons over SoundCloud's header                                                                                                                            |
-| `player`      | `renderer/player`       | `chrome.cjs`  | Exists while `appearance.playerButtons` is on; buttons at the right end of SoundCloud's play bar                                                                                                                |
-| `contextMenu` | `renderer/context-menu` | `chrome.cjs`  | Created once (`attachContextMenu`), hidden between uses                                                                                                                                                         |
-| `status`      | `renderer/status`       | `chrome.cjs`  | Exists while `pageStatus` is set: SoundCloud's page cannot be shown (`showPageStatus`/`clearPageStatus`)                                                                                                        |
-| `lyrics`      | `renderer/lyrics`       | `chrome.cjs`  | Exists while the lyrics pane is open (`toggleLyrics`/`closeLyrics`); docked right, between SoundCloud's header and play bar                                                                                     |
-| `showcase`    | `renderer/showcase`     | `chrome.cjs`  | Exists while the full-screen showcase is open (`openShowcase`/`closeShowcase`); covers the whole window, which goes full screen with it                                                                         |
-| `visualStrip` | `renderer/visual-strip` | `chrome.cjs`  | Exists while the Visualizer plugin chose a look for the strip (`setVisualStrip`); stands on SoundCloud's player bar while a track is loaded, and steps aside for the pointer (§22)                              |
-| `visualView`  | `renderer/visual-view`  | `chrome.cjs`  | Exists while the Visualizer's view of its own is open (`toggleVisualView`/`closeVisualView`), and can open only while the plugin chose a look for it; over SoundCloud's page area, beside the lyrics pane (§22) |
+| `Shell` field    | Renderer entry             | Preload       | Lifetime                                                                                                                                                                                                           |
+| ---------------- | -------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `header`         | `renderer/header`          | `chrome.cjs`  | Always. Hidden (`setVisible(false)`) while SoundCloud owns the top, except while Settings is open                                                                                                                  |
+| `content`        | soundcloud.com             | `content.cjs` | Always. Loads `https://soundcloud.com/discover` once Widevine is ready (`loadSoundCloud`)                                                                                                                          |
+| `settings`       | `renderer/settings`        | `chrome.cjs`  | Created on open, destroyed on close (`toggleSettings`/`closeSettings`); a page over everything below our bar, which shows while it is open                                                                         |
+| `onboarding`     | `renderer/onboarding`      | `chrome.cjs`  | Exists while the first-run welcome is open (`openOnboarding`/`closeOnboarding`): on a profile's first launch, and from Settings → About; a page below our bar, like Settings, which opens above it                 |
+| `embedded`       | `renderer/embedded`        | `chrome.cjs`  | Exists while `appearance.hideMenuBar` is on; window buttons over SoundCloud's header                                                                                                                               |
+| `player`         | `renderer/player`          | `chrome.cjs`  | Exists while `appearance.playerButtons` is on; buttons at the right end of SoundCloud's play bar                                                                                                                   |
+| `contextMenu`    | `renderer/context-menu`    | `chrome.cjs`  | Created once (`attachContextMenu`), hidden between uses                                                                                                                                                            |
+| `status`         | `renderer/status`          | `chrome.cjs`  | Exists while `pageStatus` is set: SoundCloud's page cannot be shown (`showPageStatus`/`clearPageStatus`)                                                                                                           |
+| `lyrics`         | `renderer/lyrics`          | `chrome.cjs`  | Exists while the lyrics pane is open (`toggleLyrics`/`closeLyrics`); docked right, between SoundCloud's header and play bar                                                                                        |
+| `showcase`       | `renderer/showcase`        | `chrome.cjs`  | Exists while the full-screen showcase is open (`openShowcase`/`closeShowcase`); covers the whole window, which goes full screen with it                                                                            |
+| `visualStrip`    | `renderer/visual-strip`    | `chrome.cjs`  | Exists while the Visualizer plugin chose a look for the strip (`setVisualStrip`); stands on SoundCloud's player bar while a track is loaded, and steps aside for the pointer (§22)                                 |
+| `visualView`     | `renderer/visual-view`     | `chrome.cjs`  | Exists while the Visualizer's view of its own is open (`toggleVisualView`/`closeVisualView`), and can open only while the plugin chose a look for it; over SoundCloud's page area, beside the lyrics pane (§22)    |
+| `visualBackdrop` | `renderer/visual-backdrop` | `chrome.cjs`  | Exists while the Visualizer plugin chose a look behind the page (`setVisualBackdropWanted`); the bottom view of the window, UNDER SoundCloud's page, which is see-through while it exists (§22, "Behind the page") |
 
 One view of ours is not on the `Shell`: the audio engine's (`renderer/audio`), which is never
 shown and never added to the window. `main/audio.ts` owns it, makes it only while a plugin asks for
@@ -299,62 +300,63 @@ type-only imports are fine.
 `window.bsc` (type `ChromeApi`, implemented in `src/preload/chrome.ts`) exists only in our own
 views:
 
-| Method                                                | Kind           | Main accepts it from (sender check)                                                                      |
-| ----------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------- |
-| `platform`                                            | value          | —                                                                                                        |
-| `minimize`, `maximizeToggle`, `close`                 | send           | `fromChrome` = header, embedded                                                                          |
-| `back`, `forward`, `reload`, `stop`                   | send           | `fromChrome`; `stop` while `NavState.loading`; `reload` from the settings view too ("Reload SoundCloud") |
-| `toggleSettings`, `toggleMenuBar`                     | send           | `fromChrome`                                                                                             |
-| `closeSettings`                                       | send           | the settings view only                                                                                   |
-| `getSettings`, `setSetting`, `listThemes`             | invoke         | `fromSettingsUi` = header, embedded, settings, onboarding                                                |
-| `copyTheme`, `openThemesFolder`, `openThemeFile`      | invoke/send    | `fromSettingsUi`; none takes a path                                                                      |
-| `getBackgroundPicture`, `chooseBackgroundPicture`     | invoke         | `fromSettingsUi`; main shows the dialog, so no path ever crosses IPC                                     |
-| `getThemePictures`, `onThemePicturesChanged`          | invoke/sub     | `fromSettingsUi`; `data:` JPEGs by theme id, pushed to the settings view when one is taken (§17)         |
-| `onThemesChanged`                                     | subscribe      | pushed to the settings view when the themes folder changes                                               |
-| `contextMenuAction`, `goToUrl`, `closeContextMenu`    | send/invoke    | the context-menu view only                                                                               |
-| `getNowPlaying`                                       | invoke         | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView   |
-| `onNavState`                                          | subscribe      | pushed to header                                                                                         |
-| `onWindowState`                                       | subscribe      | pushed to header, embedded                                                                               |
-| `onSettingsChanged`                                   | subscribe      | pushed to header, settings, onboarding (`broadcastSettings`)                                             |
-| `onPageTheme`                                         | subscribe      | pushed to embedded, player, the Visualizer strip (and on their load)                                     |
-| `onContextMenu`                                       | subscribe      | pushed to the context-menu view                                                                          |
-| `onNowPlaying`                                        | subscribe      | pushed to all nine of our views (`broadcastNowPlaying`)                                                  |
-| `toggleLyrics`                                        | send           | `fromChrome`, or the player-bar view                                                                     |
-| `closeLyrics`, `retryLyrics`, `nudgeLyrics`           | send           | the lyrics view only; a nudge must be exactly ±0.5                                                       |
-| `getLyrics`                                           | invoke         | the lyrics view or the showcase                                                                          |
-| `onLyrics`                                            | subscribe      | pushed to the lyrics view and the showcase (`onLyricsChange`)                                            |
-| `onLyricsShown`                                       | subscribe      | pushed to the player view: whether the pane is open                                                      |
-| `openShowcase`                                        | send           | `fromChrome`, or the player-bar view                                                                     |
-| `closeShowcase`                                       | send           | the showcase view only                                                                                   |
-| `onAudioConfig`, `reportAudio`                        | subscribe/send | the audio engine's view only (`isAudioView`); reports are shaped by `readAudioReport`                    |
-| `reportVisualFrame`                                   | send           | the audio engine's view only (`isAudioView`); every frame shaped by `readVisualFrame`                    |
-| `onVisualFrame`                                       | subscribe      | to the showcase, the strip and the view of its own while drawn, ~60 a second; channels for MilkDrop      |
-| `getVisualizer`, `onVisualizer`                       | invoke/sub     | the showcase, the strip or the view (`fromShowcase`, `fromVisualStrip`, `fromVisualView`)                |
-| `toggleVisualView`                                    | send           | `fromChrome`, or the player-bar view                                                                     |
-| `closeVisualView`                                     | send           | the view of its own only                                                                                 |
-| `reportVisualViewLook`                                | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                    |
-| `onVisualViewState`                                   | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                  |
-| `pageStatusAction`                                    | send           | the status view only; re-checked against `shell.pageStatus`                                              |
-| `onPageStatus`                                        | subscribe      | pushed to the status view (on its load and on every change)                                              |
-| `listPlugins`, `setPluginEnabled`, `setPluginSetting` | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                            |
-| `pluginAction`, `openPluginsFolder`                   | send           | `fromSettingsUi`                                                                                         |
-| `onPluginsChanged`                                    | subscribe      | pushed to the settings view and the welcome while open (`broadcastPlugins`)                              |
-| `getSafeMode`                                         | invoke         | `fromSettingsUi`; `true` when started with `--safe-mode`                                                 |
-| `getSettingsAtLaunch`                                 | invoke         | `fromSettingsUi`; the `applies: 'restart'` settings as this launch read them                             |
-| `restartApp`                                          | send           | the settings view only; `relaunchAfterQuit()` then quit ("Restart now")                                  |
-| `importBrowserSession`                                | invoke         | the settings view, or the welcome's sign-in step; main shows the file dialog                             |
-| `finishOnboarding`                                    | send           | the welcome only; closes it, then SoundCloud's sign-in page when asked (`firstPage`)                     |
-| `openOnboarding`                                      | send           | the settings view only ("Show the welcome again" in About)                                               |
-| `getGlassStatus`                                      | invoke         | `fromSettingsUi`; `GlassStatus`: whether Glass is under the window, or why not                           |
-| `getShortcutStatus`, `onShortcutStatus`               | invoke/sub     | `fromSettingsUi`; pushed to the settings view (`broadcastShortcutStatus`)                                |
-| `recordingShortcut`                                   | send           | the settings view only; no shortcut answers while it records (§23)                                       |
-| (no method) `CH.focusArrived`                         | pushed         | to the view F6 moved focus into; the chrome preload itself puts focus on a control                       |
-| `getWidevineSkipped`                                  | invoke         | `fromSettingsUi`; `true` after "Continue without Widevine", until Widevine arrives                       |
-| `resetSettings`, `clearSiteData`                      | invoke         | the settings view only (`fromSettingsView`); each answers whether it worked                              |
-| `getPresenceStatus`, `retryPresence`                  | invoke/send    | `fromSettingsUi`                                                                                         |
-| `onPresenceStatus`                                    | subscribe      | pushed to the settings view while it is open (`broadcastPresenceStatus`)                                 |
-| `getUpdateStatus`, `updateAction`                     | invoke/send    | `fromSettingsUi`; the action must pass `isUpdateAction`                                                  |
-| `onUpdateStatus`                                      | subscribe      | pushed to the settings view while it is open (`broadcastUpdateStatus`)                                   |
+| Method                                                | Kind           | Main accepts it from (sender check)                                                                                           |
+| ----------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `platform`                                            | value          | —                                                                                                                             |
+| `minimize`, `maximizeToggle`, `close`                 | send           | `fromChrome` = header, embedded                                                                                               |
+| `back`, `forward`, `reload`, `stop`                   | send           | `fromChrome`; `stop` while `NavState.loading`; `reload` from the settings view too ("Reload SoundCloud")                      |
+| `toggleSettings`, `toggleMenuBar`                     | send           | `fromChrome`                                                                                                                  |
+| `closeSettings`                                       | send           | the settings view only                                                                                                        |
+| `getSettings`, `setSetting`, `listThemes`             | invoke         | `fromSettingsUi` = header, embedded, settings, onboarding                                                                     |
+| `copyTheme`, `openThemesFolder`, `openThemeFile`      | invoke/send    | `fromSettingsUi`; none takes a path                                                                                           |
+| `getBackgroundPicture`, `chooseBackgroundPicture`     | invoke         | `fromSettingsUi`; main shows the dialog, so no path ever crosses IPC                                                          |
+| `getThemePictures`, `onThemePicturesChanged`          | invoke/sub     | `fromSettingsUi`; `data:` JPEGs by theme id, pushed to the settings view when one is taken (§17)                              |
+| `onThemesChanged`                                     | subscribe      | pushed to the settings view when the themes folder changes                                                                    |
+| `contextMenuAction`, `goToUrl`, `closeContextMenu`    | send/invoke    | the context-menu view only                                                                                                    |
+| `getNowPlaying`                                       | invoke         | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView                        |
+| `onNavState`                                          | subscribe      | pushed to header                                                                                                              |
+| `onWindowState`                                       | subscribe      | pushed to header, embedded                                                                                                    |
+| `onSettingsChanged`                                   | subscribe      | pushed to header, settings, onboarding (`broadcastSettings`)                                                                  |
+| `onPageTheme`                                         | subscribe      | pushed to embedded, player, the Visualizer strip (and on their load)                                                          |
+| `onContextMenu`                                       | subscribe      | pushed to the context-menu view                                                                                               |
+| `onNowPlaying`                                        | subscribe      | pushed to all nine of our views (`broadcastNowPlaying`)                                                                       |
+| `toggleLyrics`                                        | send           | `fromChrome`, or the player-bar view                                                                                          |
+| `closeLyrics`, `retryLyrics`, `nudgeLyrics`           | send           | the lyrics view only; a nudge must be exactly ±0.5                                                                            |
+| `getLyrics`                                           | invoke         | the lyrics view or the showcase                                                                                               |
+| `onLyrics`                                            | subscribe      | pushed to the lyrics view and the showcase (`onLyricsChange`)                                                                 |
+| `onLyricsShown`                                       | subscribe      | pushed to the player view: whether the pane is open                                                                           |
+| `openShowcase`                                        | send           | `fromChrome`, or the player-bar view                                                                                          |
+| `closeShowcase`                                       | send           | the showcase view only                                                                                                        |
+| `onAudioConfig`, `reportAudio`                        | subscribe/send | the audio engine's view only (`isAudioView`); reports are shaped by `readAudioReport`                                         |
+| `reportVisualFrame`                                   | send           | the audio engine's view only (`isAudioView`); every frame shaped by `readVisualFrame`                                         |
+| `onVisualFrame`                                       | subscribe      | to the showcase, the strip, the view of its own and the backdrop while drawn, ~60 a second; channels for MilkDrop             |
+| `getVisualizer`, `onVisualizer`                       | invoke/sub     | the showcase, the strip, the view or the backdrop (`fromShowcase`, `fromVisualStrip`, `fromVisualView`, `fromVisualBackdrop`) |
+| `onVisualBackdropStep`                                | subscribe      | pushed to the backdrop: step MilkDrop's preset ±1, from its shortcuts or the right-click menu                                 |
+| `toggleVisualView`                                    | send           | `fromChrome`, or the player-bar view                                                                                          |
+| `closeVisualView`                                     | send           | the view of its own only                                                                                                      |
+| `reportVisualViewLook`                                | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                         |
+| `onVisualViewState`                                   | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                                       |
+| `pageStatusAction`                                    | send           | the status view only; re-checked against `shell.pageStatus`                                                                   |
+| `onPageStatus`                                        | subscribe      | pushed to the status view (on its load and on every change)                                                                   |
+| `listPlugins`, `setPluginEnabled`, `setPluginSetting` | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                 |
+| `pluginAction`, `openPluginsFolder`                   | send           | `fromSettingsUi`                                                                                                              |
+| `onPluginsChanged`                                    | subscribe      | pushed to the settings view and the welcome while open (`broadcastPlugins`)                                                   |
+| `getSafeMode`                                         | invoke         | `fromSettingsUi`; `true` when started with `--safe-mode`                                                                      |
+| `getSettingsAtLaunch`                                 | invoke         | `fromSettingsUi`; the `applies: 'restart'` settings as this launch read them                                                  |
+| `restartApp`                                          | send           | the settings view only; `relaunchAfterQuit()` then quit ("Restart now")                                                       |
+| `importBrowserSession`                                | invoke         | the settings view, or the welcome's sign-in step; main shows the file dialog                                                  |
+| `finishOnboarding`                                    | send           | the welcome only; closes it, then SoundCloud's sign-in page when asked (`firstPage`)                                          |
+| `openOnboarding`                                      | send           | the settings view only ("Show the welcome again" in About)                                                                    |
+| `getGlassStatus`                                      | invoke         | `fromSettingsUi`; `GlassStatus`: whether Glass is under the window, or why not                                                |
+| `getShortcutStatus`, `onShortcutStatus`               | invoke/sub     | `fromSettingsUi`; pushed to the settings view (`broadcastShortcutStatus`)                                                     |
+| `recordingShortcut`                                   | send           | the settings view only; no shortcut answers while it records (§23)                                                            |
+| (no method) `CH.focusArrived`                         | pushed         | to the view F6 moved focus into; the chrome preload itself puts focus on a control                                            |
+| `getWidevineSkipped`                                  | invoke         | `fromSettingsUi`; `true` after "Continue without Widevine", until Widevine arrives                                            |
+| `resetSettings`, `clearSiteData`                      | invoke         | the settings view only (`fromSettingsView`); each answers whether it worked                                                   |
+| `getPresenceStatus`, `retryPresence`                  | invoke/send    | `fromSettingsUi`                                                                                                              |
+| `onPresenceStatus`                                    | subscribe      | pushed to the settings view while it is open (`broadcastPresenceStatus`)                                                      |
+| `getUpdateStatus`, `updateAction`                     | invoke/send    | `fromSettingsUi`; the action must pass `isUpdateAction`                                                                       |
+| `onUpdateStatus`                                      | subscribe      | pushed to the settings view while it is open (`broadcastUpdateStatus`)                                                        |
 
 Every `on…` returns an unsubscribe function. A new view that needs one of the gated methods must
 be added to that sender check, and to the matching broadcast list if it needs pushes.
@@ -1401,14 +1403,40 @@ from `onVisualizerChange`). Escape or its ✕ closes it.
   page it covers (`viewFor`/`areaOf` in main/focus-cycle.ts). It closes when the plugin drops
   its look, and it is focused on opening, so the keys work at once.
 
+### Behind the page
+
+MilkDrop floating behind SoundCloud's page: the `visualBackdrop` view (`renderer/visual-backdrop`),
+the bottom of the window, UNDER the content view. The plugin's `backdrop` place takes MilkDrop
+only (`LOOKS_FOR`); bars there would be the strip again. Off by default.
+
+- **Light alone** (`lib/glow.ts`, MilkDrop's `glow` prop): MilkDrop draws into a canvas out of the
+  document, and one WebGL pass shows it read as light on black, so each pixel's alpha is its
+  brightest channel (its colour is then already premultiplied) and black is fully clear. Haze near
+  black fades out (`HAZE`), or it greys the glass. What shows is the light over whatever is under.
+- **The page is see-through while it exists** (`seeThrough` in window.ts: glass, or the backdrop).
+  The page's stylesheet, the `/n/` frame, the dark palette (`pageMode`) and the hidden-header sheet
+  follow `seeThrough`, not `shell.glass`; `setSeeThroughColours` clears SoundCloud's view, and the
+  window is the glass, or without it `#121212`, a dark ground for the light. The Background steps
+  aside while it is chosen, as for Glass (`currentBackground` in index.ts), or its picture would
+  cover it. So it works with or without Glass; on glass it floats over the blurred desktop.
+- **Never in the way**: under the page, it takes no click, scroll or key. Its preset is stepped from
+  outside: `shortcuts.backdropNextPreset` / `backdropPreviousPreset` (Ctrl+Alt+↓ / ↑) and "Next /
+  Previous background preset" in the right-click menu (`backdropPresets`), through
+  `stepBackdropPreset`, which answers false while it is not drawn so the key goes on. A stepped
+  preset's name shows for 3.5 s above the play bar, with no plate or shadow (§17).
+- **Drawn** (`setVisualPlaceShown('backdrop')`) while a track is loaded and the page is up, not
+  under the showcase, Settings or the welcome; shown only while SoundCloud plays (`hidden` when
+  paused), at the plugin's strength (`backdropStrength`, 0.2 to 1: Soft 0.35, Medium 0.6, Strong
+  0.9) as its canvas's opacity. Without hardware WebGL it is nothing, not Bars (`getVisualizer`).
+
 ### MilkDrop
 
 MilkDrop's presets, in the showcase and the view of its own (never the strip, which floats over
 SoundCloud's page): Butterchurn's WebGL renderer (`lib/MilkDrop.svelte`, loaded by
 `lib/milkdrop.ts`), from the sound's two channels.
 
-- **Butterchurn 3.0.0-beta.5 and the `minimal` pack of `butterchurn-presets` 3.0.0-beta.4**
-  (29 presets), MIT, pinned devDependencies, bundled into chunks of their own that load only when
+- **Butterchurn 3.0.0-beta.5 and the `all` pack of `butterchurn-presets` 3.0.0-beta.4**
+  (472 presets, every one EEL, measured 2026-12-02; the `minimal` pack's 29 until then), MIT, pinned devDependencies, bundled into chunks of their own that load only when
   MilkDrop is first drawn. Their licences, and those of what Butterchurn bundles (eel-wasm, MIT;
   AssemblyScript's loader, Apache-2.0; a Math polyfill, MIT), are in
   `resources/licenses/butterchurn.txt`. `milkdrop-presets.test.ts` holds all three to it.

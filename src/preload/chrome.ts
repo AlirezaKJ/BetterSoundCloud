@@ -140,6 +140,8 @@ const api: ChromeApi = {
   nudgeLyrics: (seconds: number) => ipcRenderer.send(CH.lyricsNudge, seconds),
   onLyricsShown: (cb: (shown: boolean) => void) => subscribe(CH.lyricsShown, cb),
 
+  onVisualBackdropStep: (cb: (by: number) => void) => subscribe(CH.visualBackdropStep, cb),
+
   openShowcase: () => ipcRenderer.send(CH.showcaseOpen),
   closeShowcase: () => ipcRenderer.send(CH.showcaseClose),
 

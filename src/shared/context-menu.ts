@@ -39,6 +39,8 @@ export type ContextMenuRequest = {
   visualizerAvailable: boolean
   /** Whether it is open, so the item can say "Hide visualizer" instead. */
   visualizerOpen: boolean
+  /** Whether MilkDrop is drawn behind the page, so its presets can be stepped from here. */
+  backdropPresets: boolean
 }
 
 /**
@@ -65,6 +67,8 @@ export const CONTEXT_MENU_ACTIONS = [
   'lyrics',
   'showcase',
   'visualizer',
+  'backdrop-next-preset',
+  'backdrop-previous-preset',
   'settings',
   'sign-out',
   'inspect'

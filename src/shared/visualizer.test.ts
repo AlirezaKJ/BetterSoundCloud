@@ -149,16 +149,13 @@ describe('readVisualFrame', () => {
 describe('readVisualizerConfig', () => {
   it('takes a look per place, with off, null or nothing meaning none', () => {
     expect(readVisualizerConfig({ showcase: 'ring' })).toEqual({
-      showcase: 'ring',
-      strip: null,
-      view: null,
-      presets: 'timed'
+      ...NO_VISUALIZER,
+      showcase: 'ring'
     })
     expect(readVisualizerConfig({ showcase: 'off', strip: 'wave', view: 'bars' })).toEqual({
-      showcase: null,
+      ...NO_VISUALIZER,
       strip: 'wave',
-      view: 'bars',
-      presets: 'timed'
+      view: 'bars'
     })
     expect(readVisualizerConfig({ showcase: 'off' })).toEqual(NO_VISUALIZER)
     expect(readVisualizerConfig({})).toEqual(NO_VISUALIZER)
@@ -167,13 +164,30 @@ describe('readVisualizerConfig', () => {
 
   it('takes MilkDrop in the showcase and the view of its own, and when it changes preset', () => {
     expect(readVisualizerConfig({ showcase: 'milkdrop', view: 'milkdrop' })).toEqual({
+      ...NO_VISUALIZER,
       showcase: 'milkdrop',
-      strip: null,
-      view: 'milkdrop',
-      presets: 'timed'
+      view: 'milkdrop'
     })
     for (const presets of ['timed', 'track', 'still'] as const)
       expect(readVisualizerConfig({ view: 'milkdrop', presets })?.presets).toBe(presets)
+  })
+
+  it('takes MilkDrop behind the page, and how strongly it shows there', () => {
+    expect(readVisualizerConfig({ backdrop: 'milkdrop' })).toEqual({
+      ...NO_VISUALIZER,
+      backdrop: 'milkdrop',
+      backdropStrength: 0.6
+    })
+    expect(
+      readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: 0.35 })
+    ).toMatchObject({
+      backdropStrength: 0.35
+    })
+    // Behind the page there is only light: bars would be the strip again.
+    expect(readVisualizerConfig({ backdrop: 'bars' })).toBeNull()
+    expect(readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: 0.1 })).toBeNull()
+    expect(readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: 2 })).toBeNull()
+    expect(readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: '0.5' })).toBeNull()
   })
 
   it('refuses unknown looks and places, and a look a place cannot draw', () => {

@@ -56,7 +56,8 @@ export function getVisualizer(): VisualizerConfig {
   const lookFor = (place: VisualPlace): VisualizerConfig[VisualPlace] => {
     for (const owner of owners) {
       const look = requests.get(owner)?.[place] ?? null
-      if (look === 'milkdrop' && !canMilkdrop) return 'bars'
+      // Behind the page there is no Bars to fall back to: it is MilkDrop or nothing there.
+      if (look === 'milkdrop' && !canMilkdrop) return place === 'backdrop' ? null : 'bars'
       if (look) return look
     }
     return null
@@ -66,7 +67,9 @@ export function getVisualizer(): VisualizerConfig {
     showcase: lookFor('showcase'),
     strip: lookFor('strip'),
     view: lookFor('view'),
-    presets: first?.presets ?? NO_VISUALIZER.presets
+    backdrop: lookFor('backdrop'),
+    presets: first?.presets ?? NO_VISUALIZER.presets,
+    backdropStrength: first?.backdropStrength ?? NO_VISUALIZER.backdropStrength
   }
 }
 

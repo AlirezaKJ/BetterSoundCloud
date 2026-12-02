@@ -77,6 +77,8 @@ describe('schema integrity', () => {
       'general.minimizeToTray',
       'general.startupUrl',
       'shortcuts.back',
+      'shortcuts.backdropNextPreset',
+      'shortcuts.backdropPreviousPreset',
       'shortcuts.focusNext',
       'shortcuts.focusPrevious',
       'shortcuts.forward',

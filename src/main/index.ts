@@ -28,6 +28,8 @@ import {
   setTrackLoaded,
   setAudioStopped,
   setVisualViewAvailable,
+  setVisualBackdropWanted,
+  stepBackdropPreset,
   toggleVisualView,
   closeVisualView,
   rendererUrl,
@@ -590,6 +592,7 @@ function showMainWindow(): void {
         next.player,
         next.visualStrip,
         next.visualView,
+        next.visualBackdrop,
         next.contextMenu,
         next.status,
         next.lyrics,
@@ -817,7 +820,8 @@ function registerIpc(): void {
       shell.status,
       shell.lyrics,
       shell.showcase,
-      shell.visualView
+      shell.visualView,
+      shell.visualBackdrop
     ].some((view) => view?.webContents === event.sender)
 
   ipcMain.handle(CH.nowPlayingGet, (e) => (fromOurViews(e) ? getNowPlaying() : null))
@@ -962,6 +966,8 @@ function registerIpc(): void {
   const fromVisualView = (
     event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
   ): boolean => shell !== null && event.sender === shell.visualView?.webContents
+  const fromVisualBackdrop = (event: Electron.IpcMainInvokeEvent): boolean =>
+    shell !== null && event.sender === shell.visualBackdrop?.webContents
   ipcMain.on(CH.lyricsToggle, (e) => {
     if (shell && (fromChrome(e) || e.sender === shell.player?.webContents)) toggleLyrics(shell)
   })
@@ -1030,13 +1036,16 @@ function registerIpc(): void {
         ? shell.visualStrip
         : null
     const own = shell.showcase ? null : shell.visualView
-    for (const view of [shell.showcase, strip, own]) {
+    const backdrop = shell.visualBackdropDrawn ? shell.visualBackdrop : null
+    for (const view of [shell.showcase, strip, own, backdrop]) {
       if (view && !view.webContents.isDestroyed())
         view.webContents.send(CH.visualFrameChanged, frame)
     }
   })
   ipcMain.handle(CH.visualizerGet, (e) =>
-    fromShowcase(e) || fromVisualStrip(e) || fromVisualView(e) ? getVisualizer() : null
+    fromShowcase(e) || fromVisualStrip(e) || fromVisualView(e) || fromVisualBackdrop(e)
+      ? getVisualizer()
+      : null
   )
   // The strip's band goes while the engine has stepped aside: it would have nothing to draw.
   onAudioStatusChange((status) => {
@@ -1048,7 +1057,16 @@ function registerIpc(): void {
     // can be opened only then.
     setVisualStrip(shell, config.strip !== null)
     setVisualViewAvailable(shell, config.view !== null)
-    for (const view of [shell.showcase, shell.visualStrip, shell.visualView]) {
+    const backdropWas = shell.visualBackdropWanted
+    setVisualBackdropWanted(shell, config.backdrop !== null)
+    // The Background steps aside for it, and comes back after (`currentBackground`).
+    if (backdropWas !== shell.visualBackdropWanted) applyLiveSettings()
+    for (const view of [
+      shell.showcase,
+      shell.visualStrip,
+      shell.visualView,
+      shell.visualBackdrop
+    ]) {
       if (view && !view.webContents.isDestroyed())
         view.webContents.send(CH.visualizerChanged, config)
     }
@@ -1211,7 +1229,8 @@ function broadcastNowPlaying(nowPlaying: NowPlaying | null): void {
     shell.status,
     shell.lyrics,
     shell.showcase,
-    shell.visualView
+    shell.visualView,
+    shell.visualBackdrop
   ]) {
     if (view && !view.webContents.isDestroyed()) {
       view.webContents.send(CH.nowPlayingChanged, nowPlaying)
@@ -1505,6 +1524,8 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
     'shortcuts.zoomIn': zoom((current) => nextZoom(current, 'in')),
     'shortcuts.zoomOut': zoom((current) => nextZoom(current, 'out')),
     'shortcuts.zoomReset': zoom(() => 100),
+    'shortcuts.backdropNextPreset': () => shell !== null && stepBackdropPreset(shell, 1),
+    'shortcuts.backdropPreviousPreset': () => shell !== null && stepBackdropPreset(shell, -1),
     'shortcuts.focusNext': (from) =>
       shell !== null && from !== null && moveFocusFrom(shell, from, false),
     'shortcuts.focusPrevious': (from) =>
@@ -1527,6 +1548,8 @@ function currentBackground(): 'none' | 'artwork' | 'picture' {
   // Glass is the background while it is on: a picture laid over it hid the glass, and its
   // full-window blur is the kind of see-through effect that smeared on scroll (2026-11-10).
   if (glassWanted()) return 'none'
+  // The same while the Visualizer is drawn behind the page: a picture over it would hide it.
+  if (getVisualizer().backdrop !== null) return 'none'
   const theme = findTheme(selectedTheme())
   return backgroundSource(
     settings.get('appearance.background'),

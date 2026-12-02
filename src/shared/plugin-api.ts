@@ -118,7 +118,10 @@ export type PluginApi = {
      * `'wave'`, a flowing line through the bands, mirrored about its middle, or `'milkdrop'`, a
      * MilkDrop preset filling the room; `strip` (standing on SoundCloud's player while a track is
      * loaded): `'bars'` or `'wave'`; `view` (a view of its own over SoundCloud's page, opened from
-     * the player bar): `'bars'`, `'wave'` or `'milkdrop'`. `presets` says when MilkDrop moves to
+     * the player bar): `'bars'`, `'wave'` or `'milkdrop'`; `backdrop` (behind SoundCloud's page,
+     * which it makes see-through and dark, shown while music plays): `'milkdrop'` alone, its
+     * black taken out so only its light shows, as strongly as `backdropStrength` says (0.2 to 1,
+     * 0.6 if not given). `presets` says when MilkDrop moves to
      * another preset by itself: `'timed'` (every 30 seconds, the default), `'track'` (with each new
      * track) or `'still'` (only when the listener asks). The app draws it; the engine runs only
      * while one is on screen, and reads the sound at the very end of its chain, so it shows what
@@ -126,14 +129,17 @@ export type PluginApi = {
      *
      * Resolves with `reducedMotion: true` when the system asks for reduced motion: nothing is
      * drawn then, and the plugin's status line should say so. `milkdrop: false` when MilkDrop
-     * cannot be drawn (it needs hardware acceleration): Bars are drawn in its place.
+     * cannot be drawn (it needs hardware acceleration): Bars are drawn in its place, and nothing
+     * behind the page.
      */
     visualize(
       config: {
         showcase?: VisualLook | 'off' | null
         strip?: VisualLook | 'off' | null
         view?: VisualLook | 'off' | null
+        backdrop?: 'milkdrop' | 'off' | null
         presets?: MilkdropChange
+        backdropStrength?: number
       } | null
     ): Promise<{
       reducedMotion: boolean

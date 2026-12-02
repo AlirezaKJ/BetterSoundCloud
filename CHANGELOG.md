@@ -2,6 +2,16 @@
 
 Each version's entry is also its release notes on GitHub.
 
+## Unreleased
+
+- **The visualizer behind the page** (Settings → Plugins → Visualizer → Behind the page):
+  MilkDrop's patterns float behind SoundCloud's page while music plays, with their black taken
+  out, so only the light shows: over the blurred desktop with Glass on, and over dark without it.
+  The page stays on top and clickable. **Behind the page, how strongly** makes it softer or
+  stronger; **Ctrl+Alt+↓ / ↑**, or right-clicking the page, steps through the presets and shows
+  each one's name. By @Jeter361.
+- **472 MilkDrop presets** wherever MilkDrop shows, up from 29. By @Jeter361.
+
 ## 0.9.0 (2026-11-16)
 
 - **Keyboard shortcuts you choose** ([#127](https://github.com/AlirezaKJ/BetterSoundCloud/issues/127)):

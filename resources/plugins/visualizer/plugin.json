@@ -1,9 +1,9 @@
 {
   "id": "visualizer",
   "name": "Visualizer",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "BetterSoundCloud",
-  "description": "Draws what SoundCloud plays, as it plays: bars, a flowing line, bars around the artwork, or MilkDrop’s classic presets, in the full-screen view, above the player, and in a view of its own. It listens only while one is on screen, and turned off, nothing of it is left running.",
+  "description": "Draws what SoundCloud plays, as it plays: bars, a flowing line, bars around the artwork, or MilkDrop’s classic presets, in the full-screen view, above the player, in a view of its own, and behind the page. It listens only while one is on screen, and turned off, nothing of it is left running.",
   "homepage": "https://github.com/AlirezaKJ/BetterSoundCloud",
   "main": "index.js",
   "permissions": ["audio"],
@@ -82,6 +82,44 @@
         }
       ],
       "default": "bars"
+    },
+    {
+      "key": "backdrop",
+      "kind": "choice",
+      "label": "Behind the page",
+      "help": "MilkDrop’s light floating behind SoundCloud’s page while music plays: over the glass and your desktop with Glass on, over dark without it. The page stays on top and clickable, and dark while it shows.",
+      "options": [
+        {
+          "value": "milkdrop",
+          "label": "MilkDrop"
+        },
+        {
+          "value": "off",
+          "label": "Nothing"
+        }
+      ],
+      "default": "off"
+    },
+    {
+      "key": "backdropStrength",
+      "kind": "choice",
+      "label": "Behind the page, how strongly",
+      "help": "Softer keeps the page’s words easy to read over a busy preset.",
+      "options": [
+        {
+          "value": "soft",
+          "label": "Soft"
+        },
+        {
+          "value": "medium",
+          "label": "Medium"
+        },
+        {
+          "value": "strong",
+          "label": "Strong"
+        }
+      ],
+      "default": "medium"
     },
     {
       "key": "presets",

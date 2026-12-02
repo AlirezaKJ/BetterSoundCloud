@@ -57,6 +57,9 @@ describe('the Visualizer plugin', () => {
       expect.objectContaining({ key: 'showcase', kind: 'choice', default: 'bars' }),
       expect.objectContaining({ key: 'strip', kind: 'choice', default: 'bars' }),
       expect.objectContaining({ key: 'view', kind: 'choice', default: 'bars' }),
+      // Behind the page is off until chosen: it needs Glass, and it is the most to look at.
+      expect.objectContaining({ key: 'backdrop', kind: 'choice', default: 'off' }),
+      expect.objectContaining({ key: 'backdropStrength', kind: 'choice', default: 'medium' }),
       expect.objectContaining({ key: 'presets', kind: 'choice', default: 'timed' })
     ])
   })
@@ -66,6 +69,8 @@ describe('the Visualizer plugin', () => {
     if (!result.ok) throw new Error(result.problem)
     for (const setting of result.manifest.settings) {
       if (setting.kind !== 'choice') throw new Error('not a choice')
+      // Its choices are words the plugin turns into a number: checked on their own below.
+      if (setting.key === 'backdropStrength') continue
       for (const option of setting.options) {
         const config = readVisualizerConfig({ [setting.key]: option.value })
         expect(config, `${setting.key}: ${option.value}`).not.toBeNull()
@@ -80,6 +85,22 @@ describe('the Visualizer plugin', () => {
     expect(looks('showcase')).toContain('milkdrop')
     expect(looks('view')).toContain('milkdrop')
     expect(looks('strip')).not.toContain('milkdrop')
+    expect(looks('backdrop')).toEqual(['milkdrop', 'off'])
+  })
+
+  it('asks for MilkDrop behind the page, as strongly as chosen, in a shape main accepts', async () => {
+    const { plugin, calls } = await run({ backdrop: 'milkdrop', backdropStrength: 'soft' })
+    plugin.settings({ backdrop: 'milkdrop', backdropStrength: 'medium' })
+    plugin.settings({ backdrop: 'milkdrop', backdropStrength: 'strong' })
+    const asked = calls.map((c) => c.args[0] as Record<string, unknown>)
+    expect(asked.map((a) => a['backdrop'])).toEqual(['milkdrop', 'milkdrop', 'milkdrop'])
+    expect(asked.map((a) => a['backdropStrength'])).toEqual([0.35, 0.6, 0.9])
+    for (const one of asked) expect(readVisualizerConfig(one)).not.toBeNull()
+  })
+
+  it('says it shows behind the page', async () => {
+    const { last } = await run({ backdrop: 'milkdrop' })
+    expect(last()?.detail).toBe('It shows behind the page while music plays.')
   })
 
   it('asks for the looks chosen, in a shape main accepts as it is', async () => {
@@ -92,26 +113,45 @@ describe('the Visualizer plugin', () => {
     expect(calls).toEqual([
       {
         method: 'audio.visualize',
-        args: [{ showcase: 'ring', strip: 'wave', view: 'milkdrop', presets: 'track' }]
+        args: [
+          {
+            showcase: 'ring',
+            strip: 'wave',
+            view: 'milkdrop',
+            backdrop: 'off',
+            presets: 'track',
+            backdropStrength: 0.6
+          }
+        ]
       }
     ])
     expect(readVisualizerConfig(calls[0]?.args[0])).toEqual({
       showcase: 'ring',
       strip: 'wave',
       view: 'milkdrop',
-      presets: 'track'
+      backdrop: null,
+      presets: 'track',
+      backdropStrength: 0.6
     })
   })
 
   it('follows the settings as they change, and asks for nothing when both are off', async () => {
+    const OFF = {
+      showcase: 'off',
+      strip: 'off',
+      view: 'off',
+      backdrop: 'off',
+      presets: 'timed',
+      backdropStrength: 0.6
+    }
     const { plugin, calls, last } = await run({ showcase: 'bars', strip: 'bars' })
     plugin.settings({ showcase: 'wave', strip: 'bars' })
     plugin.settings({ showcase: 'off', strip: 'ring' })
     expect(calls.map((c) => c.args[0])).toEqual([
-      { showcase: 'bars', strip: 'bars', view: 'off', presets: 'timed' },
-      { showcase: 'wave', strip: 'bars', view: 'off', presets: 'timed' },
+      { ...OFF, showcase: 'bars', strip: 'bars' },
+      { ...OFF, showcase: 'wave', strip: 'bars' },
       // The ring is not a strip look: it is "off" there.
-      { showcase: 'off', strip: 'off', view: 'off', presets: 'timed' }
+      OFF
     ])
     expect(last()?.lead).toBe('Nothing chosen')
   })
@@ -143,7 +183,7 @@ describe('the Visualizer plugin', () => {
       lead: 'On',
       detail: 'It shows in the full-screen view and above the player while music plays.',
       problem:
-        'MilkDrop needs hardware acceleration (Settings → Advanced), so Bars show in its place.'
+        'MilkDrop needs hardware acceleration (Settings → Advanced), so Bars show in its place, and nothing behind the page.'
     })
     // Not chosen anywhere, nothing to say about it.
     plugin.settings({ showcase: 'bars', strip: 'bars' })

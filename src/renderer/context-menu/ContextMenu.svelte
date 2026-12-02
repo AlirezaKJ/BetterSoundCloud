@@ -177,6 +177,17 @@
         icon: 'visualizer'
       })
     }
+    // Only while MilkDrop is drawn behind the page.
+    if (r.backdropPresets) {
+      views.push(
+        { action: 'backdrop-next-preset', label: 'Next background preset', icon: 'visualizer' },
+        {
+          action: 'backdrop-previous-preset',
+          label: 'Previous background preset',
+          icon: 'visualizer'
+        }
+      )
+    }
     views.push({ action: 'settings', label: 'Settings', icon: 'settings' })
     groups.push(views)
     groups.push([{ action: 'sign-out', label: 'Sign out', icon: 'sign-out' }])
