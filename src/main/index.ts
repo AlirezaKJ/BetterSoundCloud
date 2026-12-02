@@ -96,6 +96,7 @@ import {
 } from './shortcuts'
 import type { ShortcutAction } from './shortcuts'
 import { changeVolume, playbackAvailability, pressPlayback, startPlayback } from './playback'
+import { isShowcasePlayback, isShowcaseVolume } from '@shared/showcase'
 import { nextZoom } from '@shared/shortcuts'
 import type { ShortcutStatus } from '@shared/shortcuts'
 import { watchSignOutLoop } from './sign-out-loop'
@@ -963,6 +964,18 @@ function registerIpc(): void {
     shell !== null && event.sender === shell.lyrics?.webContents
   const fromShowcase = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
     shell !== null && event.sender === shell.showcase?.webContents
+  // The showcase's own controls, through the one route to SoundCloud's player (main/playback.ts).
+  ipcMain.on(CH.showcasePlayback, (e, action: unknown) => {
+    if (fromShowcase(e) && isShowcasePlayback(action)) pressPlayback(action)
+  })
+  ipcMain.handle(CH.showcaseVolume, (e, action: unknown) =>
+    fromShowcase(e) && isShowcaseVolume(action) ? changeVolume(action) : null
+  )
+  ipcMain.handle(CH.showcaseControlsGet, (e) => {
+    if (!fromShowcase(e)) return null
+    const can = playbackAvailability()
+    return { playback: can.playback === 'ready', volume: can.volume === 'ready' }
+  })
   const fromVisualStrip = (event: Electron.IpcMainInvokeEvent): boolean =>
     shell !== null && event.sender === shell.visualStrip?.webContents
   const fromVisualView = (
@@ -1474,7 +1487,7 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
   const volume =
     (action: Parameters<typeof changeVolume>[0]): ShortcutAction =>
     () => {
-      changeVolume(action)
+      void changeVolume(action)
       return true
     }
   /**

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  isShowcasePlayback,
+  isShowcaseVolume,
+  volumeLabel,
   artworkColour,
   artworkSources,
   NEUTRAL_BACKDROP,
@@ -142,5 +145,23 @@ describe('artworkSources', () => {
     expect(artworkSources('http://i1.sndcdn.com/a-t500x500.jpg')).toEqual([])
     expect(artworkSources('https://i1.sndcdn.com.evil.net/a-t500x500.jpg')).toEqual([])
     expect(artworkSources('https://i1.sndcdn.com/a-t500x500.jpg")')).toEqual([])
+  })
+})
+
+describe('the showcase’s controls', () => {
+  it('takes only the playback and volume actions it offers', () => {
+    expect(isShowcasePlayback('playPause')).toBe(true)
+    expect(isShowcasePlayback('next')).toBe(true)
+    expect(isShowcasePlayback('seek')).toBe(false)
+    expect(isShowcaseVolume('mute')).toBe(true)
+    expect(isShowcaseVolume('max')).toBe(false)
+    expect(isShowcaseVolume(1)).toBe(false)
+  })
+
+  it('says where the volume landed', () => {
+    expect(volumeLabel({ level: 0.62, muted: false })).toBe('62%')
+    expect(volumeLabel({ level: 0.62, muted: true })).toBe('Muted')
+    expect(volumeLabel({ level: 1.4, muted: false })).toBe('100%')
+    expect(volumeLabel(null)).toBe('')
   })
 })

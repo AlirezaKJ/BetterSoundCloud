@@ -105,25 +105,33 @@ export function pressPlayback(action: PlaybackAction): void {
   )
 }
 
-/** Turn BetterSoundCloud up or down by 5% in the system mixer, or mute or unmute it. */
-export function changeVolume(action: VolumeAction): void {
-  if (availability.volume !== 'ready') return
+/**
+ * Turn BetterSoundCloud up or down by 5% in the system mixer, or mute or unmute it. Answers where it
+ * landed, for the showcase to say; null where volume cannot be changed or there is no sound yet.
+ */
+export function changeVolume(
+  action: VolumeAction
+): Promise<{ level: number; muted: boolean } | null> {
+  if (availability.volume !== 'ready') return Promise.resolve(null)
   // Every process of ours: Chromium plays sound from its audio service, not from this one.
   const pids = app.getAppMetrics().map((metric) => metric.pid)
   const done =
     process.platform === 'win32' && helper
       ? helper.volume(pids, action, VOLUME_STEP)
       : volumeWithPactl(pids, action)
-  void done.then(
+  return done.then(
     (result) => {
       if (isDev) {
         console.log(
           `[playback] volume ${action}: ${result ? `${Math.round(result.level * 100)}%${result.muted ? ', muted' : ''}` : 'no sound of ours yet'}`
         )
       }
+      return result
     },
-    (error: unknown) =>
+    (error: unknown) => {
       console.warn(`[playback] volume ${action} failed:`, (error as Error).message)
+      return null
+    }
   )
 }
 

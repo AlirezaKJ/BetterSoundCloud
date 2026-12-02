@@ -1,3 +1,9 @@
+import type {
+  ShowcaseControls,
+  ShowcasePlayback,
+  ShowcaseVolume,
+  ShowcaseVolumeLevel
+} from './showcase'
 import type { Settings, SettingKey } from './settings-schema'
 import type { ThemeSummary } from './themes'
 import type { PageTheme } from './page-theme'
@@ -137,6 +143,11 @@ export const CH = {
   // main); only the showcase itself closes it. It reads lyrics through `lyricsGet`/`lyricsChanged`.
   showcaseOpen: 'showcase:open',
   showcaseClose: 'showcase:close',
+  // The showcase's own controls: playback through main/playback.ts, BetterSoundCloud's volume,
+  // and whether either can work on this computer.
+  showcasePlayback: 'showcase:playback',
+  showcaseVolume: 'showcase:volume',
+  showcaseControlsGet: 'showcase:controls-get',
 
   // The audio engine's hidden view (src/main/audio.ts): main tells it what to capture and how to
   // shape it; it says whether that is working. Only that view, both ways.
@@ -402,6 +413,12 @@ export type ChromeApi = {
   openShowcase(): void
   /** The showcase closing itself: its close button, or Escape. Leaves full screen too. */
   closeShowcase(): void
+  /** The showcase only: play or pause, next or previous track, as the media keys do. */
+  showcasePlayback(action: ShowcasePlayback): void
+  /** The showcase only: BetterSoundCloud's own volume, up, down or mute; where it landed. */
+  showcaseVolume(action: ShowcaseVolume): Promise<ShowcaseVolumeLevel>
+  /** The showcase only: whether its playback and volume buttons can work here. */
+  getShowcaseControls(): Promise<ShowcaseControls>
 
   /**
    * The audio engine's view only: what to capture and the filters to apply, when it loads and on
