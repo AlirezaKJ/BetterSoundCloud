@@ -30,6 +30,7 @@ import {
   setVisualViewAvailable,
   setVisualBackdropWanted,
   stepBackdropPreset,
+  likeBackdropPreset,
   toggleVisualView,
   closeVisualView,
   rendererUrl,
@@ -55,7 +56,8 @@ import {
   setVisualViewLook
 } from './visualizer'
 import { readAudioReport } from '@shared/audio'
-import { LOOKS_FOR, readVisualFrame } from '@shared/visualizer'
+import { LOOKS_FOR, readPresetName, readVisualFrame } from '@shared/visualizer'
+import { getLikes, onLikesChange } from './milkdrop-likes'
 import {
   getLyricsState,
   noticeNowPlaying,
@@ -972,8 +974,9 @@ function registerIpc(): void {
   const fromVisualView = (
     event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
   ): boolean => shell !== null && event.sender === shell.visualView?.webContents
-  const fromVisualBackdrop = (event: Electron.IpcMainInvokeEvent): boolean =>
-    shell !== null && event.sender === shell.visualBackdrop?.webContents
+  const fromVisualBackdrop = (
+    event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
+  ): boolean => shell !== null && event.sender === shell.visualBackdrop?.webContents
   ipcMain.on(CH.lyricsToggle, (e) => {
     if (shell && (fromChrome(e) || e.sender === shell.player?.webContents)) toggleLyrics(shell)
   })
@@ -1046,6 +1049,22 @@ function registerIpc(): void {
     for (const view of [shell.showcase, strip, own, backdrop]) {
       if (view && !view.webContents.isDestroyed())
         view.webContents.send(CH.visualFrameChanged, frame)
+    }
+  })
+  // The preset showing behind the page, so its like shortcut and menu item know what to like.
+  ipcMain.on(CH.visualBackdropPreset, (e, raw: unknown) => {
+    const name = readPresetName(raw)
+    if (shell && name !== null && fromVisualBackdrop(e)) shell.visualBackdropPreset = name
+  })
+  // The liked presets, to the views that draw MilkDrop, and again on every change.
+  ipcMain.handle(CH.milkdropLikesGet, (e) =>
+    fromShowcase(e) || fromVisualView(e) || fromVisualBackdrop(e) ? getLikes() : null
+  )
+  onLikesChange((likes) => {
+    if (!shell) return
+    for (const view of [shell.showcase, shell.visualView, shell.visualBackdrop]) {
+      if (view && !view.webContents.isDestroyed())
+        view.webContents.send(CH.milkdropLikesChanged, likes)
     }
   })
   ipcMain.handle(CH.visualizerGet, (e) =>
@@ -1537,6 +1556,7 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
     'shortcuts.zoomReset': zoom(() => 100),
     'shortcuts.backdropNextPreset': () => shell !== null && stepBackdropPreset(shell, 1),
     'shortcuts.backdropPreviousPreset': () => shell !== null && stepBackdropPreset(shell, -1),
+    'shortcuts.backdropLikePreset': () => shell !== null && likeBackdropPreset(shell),
     'shortcuts.focusNext': (from) =>
       shell !== null && from !== null && moveFocusFrom(shell, from, false),
     'shortcuts.focusPrevious': (from) =>

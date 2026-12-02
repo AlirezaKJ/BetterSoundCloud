@@ -22,8 +22,12 @@
   /** MilkDrop could not start here: nothing is drawn, as there is no Bars behind the page. */
   let failed = $state(false)
   let milkdrop = $state<{ step(by: number): void } | null>(null)
-  /** The preset's name, shown a moment after a step the listener asked for; '' otherwise. */
+  /** The preset's name, shown a moment after a step or a like; '' otherwise. */
   let name = $state('')
+  /** The preset showing, and whether it is liked. */
+  let current = ''
+  let liked = $state(false)
+  let likes: string[] = []
   let stepped = false
   let nameTimer: ReturnType<typeof setTimeout> | null = null
   const NAME_MS = 3500
@@ -45,20 +49,41 @@
       stepped = true
       milkdrop?.step(by)
     })
+    // A like or unlike of the preset showing names it, with its heart, for a moment.
+    const stopLikes = window.bsc.onMilkdropLikes((next) => {
+      const was = likes.includes(current)
+      likes = next
+      const now = next.includes(current)
+      if (current && was !== now) {
+        liked = now
+        announce(current)
+      }
+    })
+    void window.bsc.getMilkdropLikes().then((next) => {
+      if (next) likes = next
+    })
     return () => {
       stopConfig()
       stopPlaying()
       stopStep()
+      stopLikes()
       if (nameTimer) clearTimeout(nameTimer)
     }
   })
 
   const playing = $derived(nowPlaying?.playing ?? false)
 
-  /** A preset came on: name it for a moment if the listener stepped to it. */
+  /** A preset came on: tell main, and name it for a moment if the listener stepped to it. */
   function preset(next: string): void {
+    current = next
+    window.bsc.reportBackdropPreset(next)
     if (!stepped) return
     stepped = false
+    liked = likes.includes(next)
+    announce(next)
+  }
+
+  function announce(next: string): void {
     name = next
     if (nameTimer) clearTimeout(nameTimer)
     nameTimer = setTimeout(() => {
@@ -74,6 +99,7 @@
       bind:this={milkdrop}
       onpreset={preset}
       presets={config.presets}
+      onlyLiked={config.presetSet === 'liked'}
       track={nowPlaying?.url ?? ''}
       running={playing}
       hidden={!playing}
@@ -85,7 +111,7 @@
     />
   {/if}
   {#if name}
-    <p class="name" role="status">{name}</p>
+    <p class="name" role="status">{liked ? '♥ ' : ''}{name}</p>
   {/if}
 </div>
 

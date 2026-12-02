@@ -141,6 +141,23 @@
         }
       ],
       "default": "timed"
+    },
+    {
+      "key": "presetSet",
+      "kind": "choice",
+      "label": "MilkDrop plays",
+      "help": "Like a preset behind the page with Ctrl+Alt+L or the right-click menu. Liked only plays all of them until you like one.",
+      "options": [
+        {
+          "value": "all",
+          "label": "All presets"
+        },
+        {
+          "value": "liked",
+          "label": "Liked only"
+        }
+      ],
+      "default": "all"
     }
   ]
 }

@@ -159,7 +159,13 @@ export const CH = {
   visualViewState: 'visualizer:view-state',
   // main -> the Visualizer behind the page: move MilkDrop on (+1) or back (-1) a preset, from its
   // shortcuts or the right-click menu.
-  visualBackdropStep: 'visualizer:backdrop-step'
+  visualBackdropStep: 'visualizer:backdrop-step',
+  // The Visualizer behind the page -> main: the preset it shows now, each time it changes, so the
+  // menu and the like shortcut know what to like.
+  visualBackdropPreset: 'visualizer:backdrop-preset',
+  // The liked MilkDrop presets: read once and pushed on every change, to every view that draws it.
+  milkdropLikesGet: 'visualizer:likes-get',
+  milkdropLikesChanged: 'visualizer:likes-changed'
 } as const
 
 /** What a change to a plugin answers: every row as it now is, and why it failed if it did. */
@@ -406,6 +412,14 @@ export type ChromeApi = {
    * pressed or the right-click menu asks.
    */
   onVisualBackdropStep(cb: (by: number) => void): () => void
+  /** The Visualizer behind the page only: the preset it shows now, each time it changes. */
+  reportBackdropPreset(name: string): void
+  /**
+   * The MilkDrop presets the listener liked, by name, for "Liked only": read once, then pushed on
+   * every change. The showcase, the view of its own and the backdrop only.
+   */
+  getMilkdropLikes(): Promise<string[]>
+  onMilkdropLikes(cb: (likes: string[]) => void): () => void
 
   /** Take the window full screen with the showcase. From the player-bar button. */
   openShowcase(): void

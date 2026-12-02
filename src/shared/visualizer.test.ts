@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
+  presetOrderFor,
+  readLikes,
+  readPresetName,
+  toggleLike,
   MILKDROP_MAX_PIXELS,
   NO_VISUALIZER,
   PEAK_HOLD_MS,
@@ -400,5 +404,44 @@ describe('drawDue', () => {
     expect(drawnAt(165)).toBe(55)
     expect(drawnAt(240)).toBe(60)
     expect(drawnAt(240, 0.2)).toBe(60)
+  })
+})
+
+describe('liked presets', () => {
+  const names = ['a', 'b', 'c', 'd']
+  // No shuffle, so the order can be read: the pool in its own order.
+  const still = (): number => 0.999
+
+  it('plays every preset, or only the liked ones', () => {
+    expect([...presetOrderFor(names, ['b', 'd'], false, still)].sort()).toEqual([0, 1, 2, 3])
+    expect([...presetOrderFor(names, ['b', 'd'], true, still)].sort()).toEqual([1, 3])
+  })
+
+  it('plays every one while none of the liked ones are in the pack', () => {
+    expect([...presetOrderFor(names, [], true, still)].sort()).toEqual([0, 1, 2, 3])
+    expect([...presetOrderFor(names, ['gone'], true, still)].sort()).toEqual([0, 1, 2, 3])
+  })
+
+  it('likes and unlikes by name, once each', () => {
+    expect(toggleLike(['a'], 'b')).toEqual(['a', 'b'])
+    expect(toggleLike(['a', 'b'], 'a')).toEqual(['b'])
+    expect(readLikes(['a', 'a', 7, '', 'b'])).toEqual(['a', 'b'])
+    expect(readLikes('a')).toEqual([])
+  })
+
+  it('takes a preset name only as a short line of text', () => {
+    expect(readPresetName('Geiss - Desert Rose 2')).toBe('Geiss - Desert Rose 2')
+    expect(readPresetName('')).toBeNull()
+    expect(readPresetName('two\nlines')).toBeNull()
+    expect(readPresetName('x'.repeat(301))).toBeNull()
+    expect(readPresetName(3)).toBeNull()
+  })
+
+  it('takes "liked only" from a plugin, and nothing else', () => {
+    expect(readVisualizerConfig({ view: 'milkdrop', presetSet: 'liked' })?.presetSet).toBe(
+      'liked'
+    )
+    expect(readVisualizerConfig({ view: 'milkdrop' })?.presetSet).toBe('all')
+    expect(readVisualizerConfig({ view: 'milkdrop', presetSet: 'favourites' })).toBeNull()
   })
 })

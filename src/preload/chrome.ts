@@ -141,6 +141,9 @@ const api: ChromeApi = {
   onLyricsShown: (cb: (shown: boolean) => void) => subscribe(CH.lyricsShown, cb),
 
   onVisualBackdropStep: (cb: (by: number) => void) => subscribe(CH.visualBackdropStep, cb),
+  reportBackdropPreset: (name: string) => ipcRenderer.send(CH.visualBackdropPreset, name),
+  getMilkdropLikes: () => ipcRenderer.invoke(CH.milkdropLikesGet) as Promise<string[]>,
+  onMilkdropLikes: (cb: (likes: string[]) => void) => subscribe(CH.milkdropLikesChanged, cb),
 
   openShowcase: () => ipcRenderer.send(CH.showcaseOpen),
   closeShowcase: () => ipcRenderer.send(CH.showcaseClose),

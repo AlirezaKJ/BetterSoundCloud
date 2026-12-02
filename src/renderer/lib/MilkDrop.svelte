@@ -7,7 +7,7 @@
     VISUAL_WAVE,
     drawDue,
     milkdropRenderSize,
-    presetOrder,
+    presetOrderFor,
     stepIndex
   } from '@shared/visualizer'
   import type { MilkdropChange, VisualWave } from '@shared/visualizer'
@@ -59,6 +59,8 @@
     glow?: boolean
     /** Its opacity once drawn, 0 to 1: how strongly it shows. */
     strength?: number
+    /** Only the presets the listener liked (all of them while none are liked). */
+    onlyLiked?: boolean
     /** The preset showing, by name, each time it changes. */
     onpreset?: (name: string) => void
     /** It could not start. */
@@ -72,6 +74,7 @@
     hidden = false,
     glow = false,
     strength = 1,
+    onlyLiked = false,
     onpreset,
     onfail
   }: Props = $props()
@@ -90,6 +93,10 @@
   let drawn = $state(false)
 
   let milkdrop: Milkdrop | null = null
+  /** The liked presets' names, as main keeps them. */
+  let likes = $state<string[]>([])
+  /** The preset showing, by name, so a new order can keep it when it is still in it. */
+  let showing = ''
   /** With `glow`: the canvas MilkDrop draws into, and the pass that shows it. */
   let source: HTMLCanvasElement | null = null
   let glowPass: Glow | null = null
@@ -115,11 +122,21 @@
     const target = canvas
     if (REDUCED_MOTION || !target) return
     let alive = true
-    const stop = window.bsc.onVisualFrame((frame) => {
+    const stopFrames = window.bsc.onVisualFrame((frame) => {
       if (!frame.wave) return
       wave = frame.wave
       waveAt = performance.now()
     })
+    const stopLikes = window.bsc.onMilkdropLikes((next) => {
+      likes = next
+    })
+    void window.bsc.getMilkdropLikes().then((next) => {
+      if (next) likes = next
+    })
+    const stop = (): void => {
+      stopFrames()
+      stopLikes()
+    }
     const size = milkdropRenderSize(window.innerWidth, window.innerHeight)
     target.width = size.width
     target.height = size.height
@@ -146,7 +163,11 @@
           return
         }
         milkdrop = started
-        order = presetOrder(started.presets.length)
+        order = presetOrderFor(
+          started.presets.map((entry) => entry.name),
+          likes,
+          onlyLiked
+        )
         // Ready only once a preset has compiled: a CSP that refused WebAssembly would refuse
         // every one, and Bars should then take its place rather than an empty room.
         for (let first = 0; first < START_TRIES && !loadedAny; first++) await show(first, 0)
@@ -179,6 +200,19 @@
       glowPass = null
       source = null
     }
+  })
+
+  // "Liked only" turned on or off, or a like changed while it is on: a new order of the presets
+  // it may play. The one showing stays when it is still among them; otherwise the first comes on.
+  $effect(() => {
+    const only = onlyLiked
+    const liked = likes
+    if (status !== 'ready' || !milkdrop) return
+    const names = milkdrop.presets.map((entry) => entry.name)
+    order = presetOrderFor(names, liked, only)
+    const keep = order.findIndex((i) => names[i] === showing)
+    if (keep >= 0) at = keep
+    else void show(0, MILKDROP_STEP_BLEND_SECONDS)
   })
 
   // It moves while SoundCloud plays.
@@ -227,6 +261,7 @@
         try {
           await milkdrop.visualizer.loadPreset(entry.preset, blendSeconds)
           loadedAny = true
+          showing = entry.name
           if (at === wanted) onpreset?.(entry.name)
         } catch (error) {
           // That one stays out; the one showing goes on.

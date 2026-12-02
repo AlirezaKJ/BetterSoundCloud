@@ -99,7 +99,13 @@ export type VisualizerConfig = {
   readonly presets: MilkdropChange
   /** How strongly the backdrop shows (`BACKDROP_STRENGTH`). */
   readonly backdropStrength: number
+  /** Which presets MilkDrop plays, wherever it is drawn: all of them, or the liked ones. */
+  readonly presetSet: PresetSet
 }
+
+/** Which presets MilkDrop plays: every one, or only those the listener liked. */
+export const PRESET_SETS = ['all', 'liked'] as const
+export type PresetSet = (typeof PRESET_SETS)[number]
 
 export const NO_VISUALIZER: VisualizerConfig = {
   showcase: null,
@@ -107,7 +113,8 @@ export const NO_VISUALIZER: VisualizerConfig = {
   view: null,
   backdrop: null,
   presets: 'timed',
-  backdropStrength: BACKDROP_STRENGTH.default
+  backdropStrength: BACKDROP_STRENGTH.default,
+  presetSet: 'all'
 }
 
 /**
@@ -127,7 +134,7 @@ export function readVisualizerConfig(raw: unknown): VisualizerConfig | null {
   if (raw === null) return NO_VISUALIZER
   if (typeof raw !== 'object' || Array.isArray(raw)) return null
   const given = raw as Record<string, unknown>
-  const keys: readonly string[] = [...VISUAL_PLACES, 'presets', 'backdropStrength']
+  const keys: readonly string[] = [...VISUAL_PLACES, 'presets', 'backdropStrength', 'presetSet']
   if (Object.keys(given).some((key) => !keys.includes(key))) return null
   const showcase = readLook(given['showcase'], 'showcase')
   const strip = readLook(given['strip'], 'strip')
@@ -147,9 +154,14 @@ export function readVisualizerConfig(raw: unknown): VisualizerConfig | null {
         ? strength
         : undefined
   if (showcase === undefined || strip === undefined || view === undefined) return null
+  const presetSet =
+    given['presetSet'] === undefined
+      ? 'all'
+      : PRESET_SETS.find((set) => set === given['presetSet'])
   if (backdrop === undefined || presets === undefined || backdropStrength === undefined)
     return null
-  return { showcase, strip, view, backdrop, presets, backdropStrength }
+  if (presetSet === undefined) return null
+  return { showcase, strip, view, backdrop, presets, backdropStrength, presetSet }
 }
 
 /** A look for a place, null for none, undefined for nonsense. */
@@ -483,6 +495,55 @@ export function milkdropRenderSize(
  * The order presets come in: every one once before any comes again, shuffled (Fisher–Yates), as
  * MilkDrop picks at random. `random` returns [0, 1), so tests can fix it.
  */
+/** The longest preset name kept: the pack's longest is about 160 characters. */
+const PRESET_NAME_MAX = 300
+/** How many likes are kept: far more than the pack has, so a bad file cannot grow without end. */
+const LIKES_MAX = 2000
+
+/** A preset's name as a view reports it, checked; null for anything else. */
+export function readPresetName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  // eslint-disable-next-line no-control-regex
+  if (raw.length === 0 || raw.length > PRESET_NAME_MAX || /[\u0000-\u001f]/.test(raw))
+    return null
+  return raw
+}
+
+/** The liked presets, as stored or sent: names, once each, in the order they were liked. */
+export function readLikes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const names: string[] = []
+  for (const item of raw) {
+    const name = readPresetName(item)
+    if (name !== null && !names.includes(name)) names.push(name)
+    if (names.length >= LIKES_MAX) break
+  }
+  return names
+}
+
+/** The likes with `name` added, or taken away if it was there. */
+export function toggleLike(likes: readonly string[], name: string): string[] {
+  return likes.includes(name) ? likes.filter((one) => one !== name) : [...likes, name]
+}
+
+/**
+ * The order MilkDrop plays the pack in: indices into `names`, shuffled. With `onlyLiked`, only the
+ * liked ones; with none of those in the pack, every one, so "Liked only" with nothing liked yet
+ * still plays something.
+ */
+export function presetOrderFor(
+  names: readonly string[],
+  likes: readonly string[],
+  onlyLiked: boolean,
+  random: () => number = Math.random
+): number[] {
+  const liked = new Set(likes)
+  const every = names.map((_, i) => i)
+  const pool = onlyLiked ? every.filter((i) => liked.has(names[i] ?? '')) : every
+  const use = pool.length > 0 ? pool : every
+  return presetOrder(use.length, random).map((i) => use[i] ?? 0)
+}
+
 export function presetOrder(count: number, random: () => number = Math.random): number[] {
   const order = Array.from({ length: Math.max(0, count) }, (_, i) => i)
   for (let i = order.length - 1; i > 0; i--) {

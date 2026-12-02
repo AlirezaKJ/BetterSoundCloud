@@ -60,7 +60,8 @@ describe('the Visualizer plugin', () => {
       // Behind the page is off until chosen: it needs Glass, and it is the most to look at.
       expect.objectContaining({ key: 'backdrop', kind: 'choice', default: 'off' }),
       expect.objectContaining({ key: 'backdropStrength', kind: 'choice', default: 'medium' }),
-      expect.objectContaining({ key: 'presets', kind: 'choice', default: 'timed' })
+      expect.objectContaining({ key: 'presets', kind: 'choice', default: 'timed' }),
+      expect.objectContaining({ key: 'presetSet', kind: 'choice', default: 'all' })
     ])
   })
 
@@ -75,7 +76,7 @@ describe('the Visualizer plugin', () => {
         const config = readVisualizerConfig({ [setting.key]: option.value })
         expect(config, `${setting.key}: ${option.value}`).not.toBeNull()
       }
-      if (setting.key !== 'presets')
+      if (setting.key !== 'presets' && setting.key !== 'presetSet')
         expect(setting.options.map((o) => o.value)).toContain('off')
     }
     const looks = (key: string): string[] => {
@@ -96,6 +97,17 @@ describe('the Visualizer plugin', () => {
     expect(asked.map((a) => a['backdrop'])).toEqual(['milkdrop', 'milkdrop', 'milkdrop'])
     expect(asked.map((a) => a['backdropStrength'])).toEqual([0.35, 0.6, 0.9])
     for (const one of asked) expect(readVisualizerConfig(one)).not.toBeNull()
+  })
+
+  it('asks for the liked presets only when chosen', async () => {
+    const { plugin, calls } = await run({ view: 'milkdrop', presetSet: 'liked' })
+    plugin.settings({ view: 'milkdrop', presetSet: 'all' })
+    plugin.settings({ view: 'milkdrop', presetSet: 'nonsense' })
+    expect(calls.map((c) => (c.args[0] as Record<string, unknown>)['presetSet'])).toEqual([
+      'liked',
+      'all',
+      'all'
+    ])
   })
 
   it('says it shows behind the page', async () => {
@@ -120,7 +132,8 @@ describe('the Visualizer plugin', () => {
             view: 'milkdrop',
             backdrop: 'off',
             presets: 'track',
-            backdropStrength: 0.6
+            backdropStrength: 0.6,
+            presetSet: 'all'
           }
         ]
       }
@@ -131,7 +144,8 @@ describe('the Visualizer plugin', () => {
       view: 'milkdrop',
       backdrop: null,
       presets: 'track',
-      backdropStrength: 0.6
+      backdropStrength: 0.6,
+      presetSet: 'all'
     })
   })
 
@@ -142,7 +156,8 @@ describe('the Visualizer plugin', () => {
       view: 'off',
       backdrop: 'off',
       presets: 'timed',
-      backdropStrength: 0.6
+      backdropStrength: 0.6,
+      presetSet: 'all'
     }
     const { plugin, calls, last } = await run({ showcase: 'bars', strip: 'bars' })
     plugin.settings({ showcase: 'wave', strip: 'bars' })

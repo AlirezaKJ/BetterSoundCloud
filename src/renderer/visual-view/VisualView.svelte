@@ -143,6 +143,7 @@
     <MilkDrop
       bind:this={milkdrop}
       presets={visualizer.presets}
+      onlyLiked={visualizer.presetSet === 'liked'}
       {track}
       running={playing?.playing ?? false}
       shade={!playing?.playing}

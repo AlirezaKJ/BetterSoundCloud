@@ -220,6 +220,7 @@
     <MilkDrop
       bind:this={milkdrop}
       presets={visualizer.presets}
+      onlyLiked={visualizer.presetSet === 'liked'}
       track={playing ? playing.url || `${playing.artist}\n${playing.title}` : ''}
       running={playing?.playing ?? false}
       hidden={!playing}

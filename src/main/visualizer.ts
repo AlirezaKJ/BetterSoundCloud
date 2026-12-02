@@ -69,7 +69,8 @@ export function getVisualizer(): VisualizerConfig {
     view: lookFor('view'),
     backdrop: lookFor('backdrop'),
     presets: first?.presets ?? NO_VISUALIZER.presets,
-    backdropStrength: first?.backdropStrength ?? NO_VISUALIZER.backdropStrength
+    backdropStrength: first?.backdropStrength ?? NO_VISUALIZER.backdropStrength,
+    presetSet: first?.presetSet ?? NO_VISUALIZER.presetSet
   }
 }
 

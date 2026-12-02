@@ -185,6 +185,13 @@
           action: 'backdrop-previous-preset',
           label: 'Previous background preset',
           icon: 'visualizer'
+        },
+        {
+          action: 'backdrop-like-preset',
+          label: r.backdropPresetLiked
+            ? 'Unlike this background preset'
+            : 'Like this background preset',
+          icon: 'visualizer'
         }
       )
     }

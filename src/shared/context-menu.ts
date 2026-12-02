@@ -41,6 +41,8 @@ export type ContextMenuRequest = {
   visualizerOpen: boolean
   /** Whether MilkDrop is drawn behind the page, so its presets can be stepped from here. */
   backdropPresets: boolean
+  /** Whether the preset showing there is liked, so the item can say "Unlike" instead. */
+  backdropPresetLiked: boolean
 }
 
 /**
@@ -69,6 +71,7 @@ export const CONTEXT_MENU_ACTIONS = [
   'visualizer',
   'backdrop-next-preset',
   'backdrop-previous-preset',
+  'backdrop-like-preset',
   'settings',
   'sign-out',
   'inspect'

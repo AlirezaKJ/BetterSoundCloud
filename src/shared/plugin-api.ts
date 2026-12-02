@@ -121,7 +121,8 @@ export type PluginApi = {
      * the player bar): `'bars'`, `'wave'` or `'milkdrop'`; `backdrop` (behind SoundCloud's page,
      * which it makes see-through and dark, shown while music plays): `'milkdrop'` alone, its
      * black taken out so only its light shows, as strongly as `backdropStrength` says (0.2 to 1,
-     * 0.6 if not given). `presets` says when MilkDrop moves to
+     * 0.6 if not given). `presetSet` says which presets MilkDrop plays: `'all'` (the default) or
+     * `'liked'`, those the listener liked (all of them while none are). `presets` says when MilkDrop moves to
      * another preset by itself: `'timed'` (every 30 seconds, the default), `'track'` (with each new
      * track) or `'still'` (only when the listener asks). The app draws it; the engine runs only
      * while one is on screen, and reads the sound at the very end of its chain, so it shows what
@@ -140,6 +141,7 @@ export type PluginApi = {
         backdrop?: 'milkdrop' | 'off' | null
         presets?: MilkdropChange
         backdropStrength?: number
+        presetSet?: 'all' | 'liked'
       } | null
     ): Promise<{
       reducedMotion: boolean

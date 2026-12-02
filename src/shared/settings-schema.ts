@@ -568,6 +568,14 @@ export const SETTINGS = {
     group: 'Visualizer',
     help: 'Goes back to the preset before.'
   },
+  'shortcuts.backdropLikePreset': {
+    kind: 'keys',
+    default: 'CommandOrControl+Alt+L',
+    label: 'Like the preset behind the page',
+    section: 'shortcuts',
+    group: 'Visualizer',
+    help: 'Likes the preset showing, or unlikes it. "Liked only" in the Visualizer plays just those.'
+  },
   'shortcuts.focusNext': {
     kind: 'keys',
     default: 'F6',

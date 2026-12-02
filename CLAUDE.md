@@ -1466,10 +1466,27 @@ only (`LOOKS_FOR`); bars there would be the strip again. Off by default.
   Previous background preset" in the right-click menu (`backdropPresets`), through
   `stepBackdropPreset`, which answers false while it is not drawn so the key goes on. A stepped
   preset's name shows for 3.5 s above the play bar, with no plate or shadow (§17).
-- **Drawn** (`setVisualPlaceShown('backdrop')`) while a track is loaded and the page is up, not
-  under the showcase, Settings or the welcome; shown only while SoundCloud plays (`hidden` when
-  paused), at the plugin's strength (`backdropStrength`, 0.2 to 1: Soft 0.35, Medium 0.6, Strong
+- **Drawn** (visible, and sent frames) while a track is loaded and the page is up, not under the
+  showcase, Settings or the welcome; but the engine keeps **listening** for it under those
+  (`setVisualPlaceShown('backdrop')` follows `backdropListening`, not `backdropDrawn`): stopping
+  and starting the engine moves the sound about 0.1 s and back, and opening Settings skipped the
+  music each time (2026-12-02). Shown only while SoundCloud plays (`hidden` when paused), at the plugin's strength (`backdropStrength`, 0.2 to 1: Soft 0.35, Medium 0.6, Strong
   0.9) as its canvas's opacity. Without hardware WebGL it is nothing, not Bars (`getVisualizer`).
+
+### Liked presets
+
+The listener likes MilkDrop presets, and "MilkDrop plays" (`presetSet`, the plugin's setting: All
+presets / Liked only) plays only those, wherever MilkDrop shows. With nothing liked yet, Liked
+only plays every one (`presetOrderFor`), so it never goes dark.
+
+- **Liked from behind the page**: Ctrl+Alt+L (`shortcuts.backdropLikePreset`) or "Like / Unlike
+  this background preset" in the right-click menu, through `likeBackdropPreset`. The backdrop tells
+  main the preset it shows (`reportBackdropPreset`, checked by `readPresetName`), so main knows
+  what to like without asking. The name pops up with a ♥ when a like changes.
+- **Kept by name** in `<userData>/milkdrop-likes.json` (`main/milkdrop-likes.ts`, `readLikes`,
+  `toggleLike`): the pack's order is not stable between versions, its names are. Pushed to the
+  showcase, the view of its own and the backdrop (`onMilkdropLikes`), each of which re-orders on a
+  change and keeps the preset showing when it is still among them.
 
 ### MilkDrop
 

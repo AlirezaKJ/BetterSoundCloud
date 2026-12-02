@@ -24,6 +24,7 @@ import { themeChromeView } from './chrome-theme'
 import { setWindowGlass } from './window-glass'
 import { setLyricsWanted } from './lyrics'
 import { setVisualPlaceShown, setVisualViewLook } from './visualizer'
+import { getLikes, toggleLikedPreset } from './milkdrop-likes'
 import { stripAside } from '@shared/visualizer'
 import { contentCssOf, coverCss } from '@shared/themes'
 import { overlayTheme } from '@shared/page-theme'
@@ -146,6 +147,8 @@ export type Shell = {
   visualBackdropWanted: boolean
   /** Whether it is drawn now, so frames are sent to it. */
   visualBackdropDrawn: boolean
+  /** The preset it shows now, as it last said; '' before its first. */
+  visualBackdropPreset: string
   /**
    * The full-screen showcase: the playing track's artwork, title, progress and lyrics over the
    * whole screen. Exists only while open (`openShowcase`), and covers every other view.
@@ -376,6 +379,7 @@ export function createShell(identity: Identity): Shell {
     visualBackdrop: null,
     visualBackdropWanted: false,
     visualBackdropDrawn: false,
+    visualBackdropPreset: '',
     showcase: null,
     showcaseLeavesFullScreen: false,
     pageStatus: null,
@@ -547,6 +551,11 @@ export function createShell(identity: Identity): Shell {
       !shell.showcase &&
       !ourPageOpen
     shell.visualBackdropDrawn = backdropDrawn
+    // The engine keeps listening for it while Settings, the welcome or the showcase covers it,
+    // though nothing is drawn then. Stopping and starting the engine moves SoundCloud's sound
+    // about 0.1 s and back (§21), and opening Settings over the page skipped the music each time
+    // (seen 2026-12-02). Only a page that is gone, or no track, lets it stop.
+    const backdropListening = shell.visualBackdrop !== null && shell.trackLoaded && !pageHidden
     if (shell.visualBackdrop) {
       shell.visualBackdrop.setVisible(backdropDrawn)
       shell.visualBackdrop.setBounds({ x: 0, y: strip, width, height: height - strip })
@@ -561,7 +570,7 @@ export function createShell(identity: Identity): Shell {
     if (visualStripFlipped) void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
     setVisualPlaceShown('strip', visualStripDrawn)
     setVisualPlaceShown('view', visualViewDrawn)
-    setVisualPlaceShown('backdrop', backdropDrawn)
+    setVisualPlaceShown('backdrop', backdropListening)
 
     // Only when it actually flips — crossing the width is rare, and re-injecting on every
     // resize tick would rebuild the whole stylesheet dozens of times during a drag.
@@ -1481,6 +1490,21 @@ export function stepBackdropPreset(shell: Shell, by: 1 | -1): boolean {
   const view = shell.visualBackdrop
   if (!view || !shell.visualBackdropDrawn || view.webContents.isDestroyed()) return false
   view.webContents.send(CH.visualBackdropStep, by)
+  return true
+}
+
+/**
+ * Like the preset showing behind the page, or unlike it: from its shortcut or the right-click menu.
+ * Only while it is drawn and has shown one; false otherwise, so the key goes on to its view.
+ */
+/** Whether the preset showing behind the page is liked, for the menu's words. */
+export function backdropPresetLiked(shell: Shell): boolean {
+  return shell.visualBackdropPreset !== '' && getLikes().includes(shell.visualBackdropPreset)
+}
+
+export function likeBackdropPreset(shell: Shell): boolean {
+  if (!shell.visualBackdropDrawn || !shell.visualBackdropPreset) return false
+  toggleLikedPreset(shell.visualBackdropPreset)
   return true
 }
 

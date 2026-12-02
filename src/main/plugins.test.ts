@@ -461,7 +461,8 @@ describe('shaping the sound', () => {
       view: null,
       backdrop: null,
       presets: 'timed',
-      backdropStrength: 0.6
+      backdropStrength: 0.6,
+      presetSet: 'all'
     })
     expect(await call('audio.visualize', [{ showcase: 'lasers' }], 2)).toMatchObject({
       ok: false

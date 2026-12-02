@@ -25,6 +25,8 @@ let api = null
 let looks = { showcase: 'off', strip: 'off', view: 'off', backdrop: 'off' }
 /** How strongly it shows behind the page, as the app takes it: 0.2 to 1. */
 let backdropStrength = 0.6
+/** Which presets MilkDrop plays. @type {'all' | 'liked'} */
+let presetSet = 'all'
 /** @type {MilkdropChange} */
 let presets = 'timed'
 let reducedMotion = false
@@ -93,9 +95,10 @@ function apply(values) {
     strength === 'soft' || strength === 'medium' || strength === 'strong'
       ? STRENGTHS[strength]
       : 0.6
+  presetSet = values['presetSet'] === 'liked' ? 'liked' : 'all'
   presets = PRESET_CHANGES.find((change) => change === values['presets']) ?? 'timed'
   bsc.audio
-    .visualize({ ...looks, presets, backdropStrength })
+    .visualize({ ...looks, presets, backdropStrength, presetSet })
     .then((answer) => {
       reducedMotion = answer.reducedMotion
       milkdrop = answer.milkdrop

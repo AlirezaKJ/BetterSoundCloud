@@ -14,7 +14,9 @@ import {
   toggleLyrics,
   toggleSettings,
   toggleVisualView,
-  stepBackdropPreset
+  stepBackdropPreset,
+  likeBackdropPreset,
+  backdropPresetLiked
 } from './window'
 import type { Shell } from './window'
 import { themeChromeView } from './chrome-theme'
@@ -123,7 +125,8 @@ function showContextMenu(shell: Shell, params: ContextMenuParams): void {
     lyricsOpen: shell.lyrics !== null,
     visualizerAvailable: shell.visualViewAvailable,
     visualizerOpen: shell.visualView !== null,
-    backdropPresets: shell.visualBackdropDrawn
+    backdropPresets: shell.visualBackdropDrawn,
+    backdropPresetLiked: backdropPresetLiked(shell)
   }
   shell.contextMenuRequest = request
 
@@ -233,6 +236,9 @@ export function runContextMenuAction(
       break
     case 'backdrop-previous-preset':
       stepBackdropPreset(shell, -1)
+      break
+    case 'backdrop-like-preset':
+      likeBackdropPreset(shell)
       break
     case 'settings':
       toggleSettings(shell)
