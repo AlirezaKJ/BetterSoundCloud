@@ -100,6 +100,7 @@ import type { ShortcutAction } from './shortcuts'
 import { changeVolume, playbackAvailability, pressPlayback, startPlayback } from './playback'
 import { nextZoom } from '@shared/shortcuts'
 import type { ShortcutStatus } from '@shared/shortcuts'
+import { watchSignOutLoop } from './sign-out-loop'
 import {
   attachContextMenu,
   hideContextMenu,
@@ -569,6 +570,11 @@ function showMainWindow(): void {
     next.content.webContents.on('render-process-gone', () => setNowPlaying(null))
     // Where the user goes, for "Where you left off" at the next launch.
     rememberLastPage(next.content.webContents)
+    // A sign-in SoundCloud rejects and cannot clear sends its page to /logout forever; this clears
+    // it and opens the start page, signed out (shared/sign-out-loop.ts).
+    watchSignOutLoop(next.content.webContents, () =>
+      startUrl(settings.get('general.startupUrl'))
+    )
     // What the audio engine captures, while a plugin asks it to shape the sound (§21).
     attachAudioEngine({
       content: next.content.webContents,
@@ -1124,7 +1130,12 @@ async function chooseAndImportBrowserSession(target: Shell): Promise<BrowserSess
   const { canceled, filePaths } = await dialog.showOpenDialog(target.window, {
     title: 'Import your SoundCloud sign-in',
     properties: ['openFile'],
-    filters: [{ name: 'Cookie export (JSON)', extensions: ['json'] }]
+    // Both export formats, and anything else: a filter of .json alone hid a cookies.txt export,
+    // so choosing one did nothing at all (2026-11-19).
+    filters: [
+      { name: 'Cookie export (JSON or cookies.txt)', extensions: ['json', 'txt'] },
+      { name: 'All files', extensions: ['*'] }
+    ]
   })
   const file = filePaths[0]
   if (canceled || !file) return { imported: 0, ignored: 0, error: '' }
