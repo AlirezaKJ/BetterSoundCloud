@@ -2,8 +2,14 @@
   import { onMount } from 'svelte'
   import { fade } from 'svelte/transition'
   import { lyricClock } from '@shared/lyric-clock'
-  import { formatClock } from '@shared/showcase'
-  import type { ShowcaseInks } from '@shared/showcase'
+  import { formatClock, volumeLabel } from '@shared/showcase'
+  import type {
+    ShowcaseControls,
+    ShowcaseInks,
+    ShowcasePlayback,
+    ShowcaseVolume,
+    ShowcaseVolumeLevel
+  } from '@shared/showcase'
   import type { LyricsState } from '@shared/lyrics'
   import type { NowPlaying } from '@shared/now-playing'
   import { NO_VISUALIZER, showcaseLayout } from '@shared/visualizer'
@@ -23,8 +29,11 @@
    *
    * It reads what every view of ours reads: now-playing once a second, and the lyrics main looked
    * up while the showcase is open (the same ones the pane shows). It keeps time with the pane's
-   * clock (`lyricClock`), so the two can never disagree. It never touches SoundCloud's page and
-   * cannot control playback; leaving it changes nothing but the window.
+   * clock (`lyricClock`), so the two can never disagree. It never touches SoundCloud's page; its
+   * controls (play or pause, previous, next, and BetterSoundCloud's own volume) go through the one
+   * route to SoundCloud's player, the system's media controls (main/playback.ts), as the media
+   * keys do. Seeking is still not possible: SoundCloud takes no "go to" from outside its page.
+   * Leaving it changes nothing but the window.
    *
    * With the Visualizer plugin on, what is playing is drawn behind it all as well (§22), in the
    * look the plugin chose for here: bars under the sleeve and its notes, bars round the sleeve, a
@@ -55,6 +64,11 @@
   /** MilkDrop could not start here (or has no graphics card to run on): Bars take its place. */
   let milkdropFailed = $state(!hardwareWebgl())
   let milkdrop = $state<{ step(by: number): void } | null>(null)
+  /** Whether the playback and volume buttons can work here; both off until main says. */
+  let controls = $state<ShowcaseControls>({ playback: false, volume: false })
+  /** Where the volume landed after a press, shown for a moment. */
+  let volume = $state<ShowcaseVolumeLevel>(null)
+  let volumeTimer: ReturnType<typeof setTimeout> | null = null
   let sleeve = $state<HTMLElement | null>(null)
   let art = $state<HTMLElement | null>(null)
   let notes = $state<HTMLElement | null>(null)
@@ -102,11 +116,20 @@
     void window.bsc.getLyrics().then((next) => {
       if (next as unknown) showLyrics(next)
     })
+    void window.bsc.getShowcaseControls().then((next) => {
+      if (next as unknown) controls = next
+    })
 
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') window.bsc.closeShowcase()
       else if (event.key === 'ArrowDown') milkdrop?.step(1)
       else if (event.key === 'ArrowUp') milkdrop?.step(-1)
+      else if (event.key === ' ' && !event.repeat) press('playPause', event)
+      else if (event.key === 'ArrowRight' && !event.repeat) press('next', event)
+      else if (event.key === 'ArrowLeft' && !event.repeat) press('previous', event)
+      else if (event.key === '+' || event.key === '=') turn('up', event)
+      else if (event.key === '-') turn('down', event)
+      else if ((event.key === 'm' || event.key === 'M') && !event.repeat) turn('mute', event)
       else wake()
     }
     window.addEventListener('keydown', onKey)
@@ -125,12 +148,35 @@
       stopVisualizer()
       clock.stop()
       if (idleTimer) clearTimeout(idleTimer)
+      if (volumeTimer) clearTimeout(volumeTimer)
       observer.disconnect()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointermove', wake)
       window.removeEventListener('pointerdown', wake)
     }
   })
+
+  /** Play or pause, or move to the next or previous track: a button, or its key. */
+  function press(action: ShowcasePlayback, event?: Event): void {
+    event?.preventDefault()
+    wake()
+    if (controls.playback) window.bsc.showcasePlayback(action)
+  }
+
+  /** BetterSoundCloud's own volume, up, down or mute, and where it landed, for a moment. */
+  function turn(action: ShowcaseVolume, event?: Event): void {
+    event?.preventDefault()
+    wake()
+    if (!controls.volume) return
+    void window.bsc.showcaseVolume(action).then((next) => {
+      volume = next
+      if (volumeTimer) clearTimeout(volumeTimer)
+      volumeTimer = setTimeout(() => {
+        volume = null
+        volumeTimer = null
+      }, CHROME_IDLE_MS)
+    })
+  }
 
   function notePlaying(next: NowPlaying | null): void {
     const now = { elapsed: next?.elapsed ?? 0, playing: next?.playing ?? false }
@@ -324,6 +370,79 @@
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
     </button>
+  </div>
+
+  <!-- Its controls, with the close button's manners: there while the pointer moves. -->
+  <div
+    class="corner controls"
+    class:shown={chromeShown}
+    role="group"
+    aria-label="Playback"
+    data-bsc-showcase-controls
+  >
+    {#snippet control(
+      label: string,
+      keys: string,
+      enabled: boolean,
+      onclick: () => void,
+      path: string
+    )}
+      <button
+        type="button"
+        title={enabled
+          ? `${label} (${keys})`
+          : `${label}: not available on this computer (Settings → Shortcuts says why)`}
+        aria-label={label}
+        disabled={!enabled}
+        {onclick}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
+      </button>
+    {/snippet}
+    {@render control(
+      'Previous track',
+      '←',
+      controls.playback,
+      () => press('previous'),
+      'M6 6v12M18 6l-9 6 9 6z'
+    )}
+    {@render control(
+      playing?.playing ? 'Pause' : 'Play',
+      'Space',
+      controls.playback,
+      () => press('playPause'),
+      playing?.playing ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7z'
+    )}
+    {@render control(
+      'Next track',
+      '→',
+      controls.playback,
+      () => press('next'),
+      'M18 6v12M6 6l9 6-9 6z'
+    )}
+    <span class="gap" aria-hidden="true"></span>
+    {@render control(
+      'Quieter',
+      '−',
+      controls.volume,
+      () => turn('down'),
+      'M4 10v4h4l5 4V6l-5 4zM16 12h5'
+    )}
+    <span class="level" aria-live="polite">{volumeLabel(volume)}</span>
+    {@render control(
+      'Louder',
+      '+',
+      controls.volume,
+      () => turn('up'),
+      'M4 10v4h4l5 4V6l-5 4zM16 12h5M18.5 9.5v5'
+    )}
+    {@render control(
+      volume?.muted ? 'Unmute' : 'Mute',
+      'M',
+      controls.volume,
+      () => turn('mute'),
+      'M4 10v4h4l5 4V6l-5 4zM16 9l5 6M21 9l-5 6'
+    )}
   </div>
 
   {#if lines.length > 0}
@@ -569,6 +688,64 @@
   .bottom {
     bottom: 16px;
     left: 20px;
+  }
+
+  /* Bottom centre, in the room's own inks, like the close button: no plate, no shadow. */
+  .controls {
+    bottom: 12px;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transform: translateX(-50%);
+  }
+
+  .controls button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--bsc-radius);
+    background: transparent;
+    color: var(--ink);
+    cursor: default;
+  }
+
+  .controls button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  .controls button:disabled {
+    color: var(--faint);
+  }
+
+  .controls button:focus-visible {
+    outline: 2px solid var(--bsc-focus);
+    outline-offset: -2px;
+  }
+
+  .controls svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .gap {
+    width: 16px;
+  }
+
+  .level {
+    min-width: 4ch;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
 
   .hint,

@@ -4,6 +4,10 @@ Each version's entry is also its release notes on GitHub.
 
 ## Next (not released yet)
 
+- **Play, pause, skip and change the volume in the full-screen showcase**: buttons at the bottom
+  that show when you move the pointer, or Space, ← / →, − / + and M. The volume is
+  BetterSoundCloud's own, as with the volume shortcuts. By @Jeter361 in
+  [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
 - **Import browser sign-in reads cookies.txt files too**, the format the "Get cookies.txt"
   extensions write, as well as Cookie-Editor's JSON. Choosing one used to do nothing.
   By @Jeter361 in [#130](https://github.com/AlirezaKJ/BetterSoundCloud/pull/130).
