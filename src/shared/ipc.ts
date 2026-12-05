@@ -1,3 +1,9 @@
+import type {
+  ShowcaseControls,
+  ShowcasePlayback,
+  ShowcaseVolume,
+  ShowcaseVolumeLevel
+} from './showcase'
 import type { Settings, SettingKey } from './settings-schema'
 import type { ThemeSummary } from './themes'
 import type { PageTheme } from './page-theme'
@@ -137,6 +143,11 @@ export const CH = {
   // main); only the showcase itself closes it. It reads lyrics through `lyricsGet`/`lyricsChanged`.
   showcaseOpen: 'showcase:open',
   showcaseClose: 'showcase:close',
+  // The showcase's own controls: playback through main/playback.ts, BetterSoundCloud's volume,
+  // and whether either can work on this computer.
+  showcasePlayback: 'showcase:playback',
+  showcaseVolume: 'showcase:volume',
+  showcaseControlsGet: 'showcase:controls-get',
 
   // The audio engine's hidden view (src/main/audio.ts): main tells it what to capture and how to
   // shape it; it says whether that is working. Only that view, both ways.
@@ -156,7 +167,16 @@ export const CH = {
   visualViewToggle: 'visualizer:view-toggle',
   visualViewClose: 'visualizer:view-close',
   visualViewLook: 'visualizer:view-look',
-  visualViewState: 'visualizer:view-state'
+  visualViewState: 'visualizer:view-state',
+  // main -> the Visualizer behind the page: move MilkDrop on (+1) or back (-1) a preset, from its
+  // shortcuts or the right-click menu.
+  visualBackdropStep: 'visualizer:backdrop-step',
+  // The Visualizer behind the page -> main: the preset it shows now, each time it changes, so the
+  // menu and the like shortcut know what to like.
+  visualBackdropPreset: 'visualizer:backdrop-preset',
+  // The liked MilkDrop presets: read once and pushed on every change, to every view that draws it.
+  milkdropLikesGet: 'visualizer:likes-get',
+  milkdropLikesChanged: 'visualizer:likes-changed'
 } as const
 
 /** What a change to a plugin answers: every row as it now is, and why it failed if it did. */
@@ -398,10 +418,30 @@ export type ChromeApi = {
   /** Whether the lyrics pane is open: on the player-bar buttons' load and on every change. */
   onLyricsShown(cb: (shown: boolean) => void): () => void
 
+  /**
+   * The Visualizer behind the page only: step MilkDrop's preset, +1 or -1, when its shortcut is
+   * pressed or the right-click menu asks.
+   */
+  onVisualBackdropStep(cb: (by: number) => void): () => void
+  /** The Visualizer behind the page only: the preset it shows now, each time it changes. */
+  reportBackdropPreset(name: string): void
+  /**
+   * The MilkDrop presets the listener liked, by name, for "Liked only": read once, then pushed on
+   * every change. The showcase, the view of its own and the backdrop only.
+   */
+  getMilkdropLikes(): Promise<string[]>
+  onMilkdropLikes(cb: (likes: string[]) => void): () => void
+
   /** Take the window full screen with the showcase. From the player-bar button. */
   openShowcase(): void
   /** The showcase closing itself: its close button, or Escape. Leaves full screen too. */
   closeShowcase(): void
+  /** The showcase only: play or pause, next or previous track, as the media keys do. */
+  showcasePlayback(action: ShowcasePlayback): void
+  /** The showcase only: BetterSoundCloud's own volume, up, down or mute; where it landed. */
+  showcaseVolume(action: ShowcaseVolume): Promise<ShowcaseVolumeLevel>
+  /** The showcase only: whether its playback and volume buttons can work here. */
+  getShowcaseControls(): Promise<ShowcaseControls>
 
   /**
    * The audio engine's view only: what to capture and the filters to apply, when it loads and on

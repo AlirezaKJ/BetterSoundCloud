@@ -4,6 +4,10 @@ Each version's entry is also its release notes on GitHub.
 
 ## Next (not released yet)
 
+- **Play, pause, skip and change the volume in the full-screen showcase**: buttons at the bottom
+  that show when you move the pointer, or Space, ← / →, − / + and M. The volume is
+  BetterSoundCloud's own, as with the volume shortcuts. By @Jeter361 in
+  [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
 - **Import browser sign-in reads cookies.txt files too**, the format the "Get cookies.txt"
   extensions write, as well as Cookie-Editor's JSON. Choosing one used to do nothing.
   By @Jeter361 in [#130](https://github.com/AlirezaKJ/BetterSoundCloud/pull/130).
@@ -11,12 +15,24 @@ Each version's entry is also its release notes on GitHub.
   accepting a saved sign-in and its own sign-out couldn't remove it, the page signed itself out
   every few seconds. The app now clears that sign-in itself and opens SoundCloud signed out, ready
   to sign in again. By @Jeter361 in [#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129).
+- **The visualizer behind the page** (Settings → Plugins → Visualizer → Behind the page):
+  MilkDrop's patterns float behind SoundCloud's page while music plays, with their black taken
+  out, so only the light shows: over the blurred desktop with Glass on, and over dark without it.
+  The page stays on top and clickable. **Behind the page, how strongly** makes it softer or
+  stronger; **Ctrl+Alt+↓ / ↑**, or right-clicking the page, steps through the presets and shows
+  each one's name. By @Jeter361 in [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
+- **Liked presets**: Ctrl+Shift+L, or right-clicking the page, likes the preset behind the page, and
+  **MilkDrop plays → Liked only** (Settings → Plugins → Visualizer) plays just those, wherever
+  MilkDrop shows. By @Jeter361 in [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
+- **472 MilkDrop presets** wherever MilkDrop shows, up from 29. By @Jeter361 in
+  [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
 
 ### Thanks
 
 To @Jeter361, whose pull requests brought cookies.txt files to the browser sign-in import
-([#130](https://github.com/AlirezaKJ/BetterSoundCloud/pull/130)) and ended the endless sign-out
-reload ([#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129)).
+([#130](https://github.com/AlirezaKJ/BetterSoundCloud/pull/130)), ended the endless sign-out
+reload ([#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129)) and put the visualizer
+behind the page ([#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131)).
 
 ## 0.9.0 (2026-11-16)
 

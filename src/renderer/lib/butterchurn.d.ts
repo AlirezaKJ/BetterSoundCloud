@@ -38,7 +38,7 @@ declare module 'butterchurn' {
   export default butterchurn
 }
 
-declare module 'butterchurn-presets/dist/minimal.min.js' {
+declare module 'butterchurn-presets/dist/all.js' {
   /** The pack: presets by name. Its bundle wraps it in a `default` or two, depending on interop. */
   const pack: unknown
   export default pack

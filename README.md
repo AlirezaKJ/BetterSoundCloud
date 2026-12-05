@@ -104,8 +104,8 @@ also installed Node.js for you (in `~/.nvm`), remove it only if nothing else of 
   window's own keys, in Settings → Shortcuts. Play, pause and skip are in the tray menu too.
 - **An equaliser** ([#101](https://github.com/AlirezaKJ/BetterSoundCloud/issues/101)),
   **Pitch** ([#124](https://github.com/AlirezaKJ/BetterSoundCloud/issues/124)) and **a
-  visualizer**, MilkDrop's presets included: built-in plugins, off until you turn them on in
-  Settings → Plugins.
+  visualizer**, with 472 of MilkDrop's presets, which can also float behind SoundCloud's page:
+  built-in plugins, off until you turn them on in Settings → Plugins.
 - **Glass** on Windows 11: the window on a live blur of whatever is behind it. And the top bar can
   hide until you point at it.
 - **Import browser sign-in** (Settings → Advanced), for accounts that sign in with Google, Apple or

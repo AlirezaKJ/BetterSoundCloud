@@ -24,6 +24,7 @@ import { themeChromeView } from './chrome-theme'
 import { setWindowGlass } from './window-glass'
 import { setLyricsWanted } from './lyrics'
 import { setVisualPlaceShown, setVisualViewLook } from './visualizer'
+import { getLikes, toggleLikedPreset } from './milkdrop-likes'
 import { stripAside } from '@shared/visualizer'
 import { contentCssOf, coverCss } from '@shared/themes'
 import { overlayTheme } from '@shared/page-theme'
@@ -135,6 +136,19 @@ export type Shell = {
   visualView: WebContentsView | null
   /** Whether the view of its own can be opened: its player-bar button shows exactly then. */
   visualViewAvailable: boolean
+  /**
+   * The Visualizer behind SoundCloud's page (§22, "Behind the page"): MilkDrop's light, its black
+   * taken out, under the page that Glass makes see-through. The bottom view of the window, so the
+   * page above it takes every click. Exists while the plugin chose it, glass or not
+   * (`syncVisualBackdrop`); drawn while a track is loaded and nothing covers the page.
+   */
+  visualBackdrop: WebContentsView | null
+  /** Whether the plugin chose a look behind the page, glass or not. */
+  visualBackdropWanted: boolean
+  /** Whether it is drawn now, so frames are sent to it. */
+  visualBackdropDrawn: boolean
+  /** The preset it shows now, as it last said; '' before its first. */
+  visualBackdropPreset: string
   /**
    * The full-screen showcase: the playing track's artwork, title, progress and lyrics over the
    * whole screen. Exists only while open (`openShowcase`), and covers every other view.
@@ -362,6 +376,10 @@ export function createShell(identity: Identity): Shell {
     lyrics: null,
     visualView: null,
     visualViewAvailable: false,
+    visualBackdrop: null,
+    visualBackdropWanted: false,
+    visualBackdropDrawn: false,
+    visualBackdropPreset: '',
     showcase: null,
     showcaseLeavesFullScreen: false,
     pageStatus: null,
@@ -524,6 +542,24 @@ export function createShell(identity: Identity): Shell {
       shell.visualView.setVisible(!pageHidden)
       fitVisualView(shell, strip)
     }
+    // Behind the page: SoundCloud's page area exactly, under it. Drawn while a track is loaded and
+    // the page is there to be seen through, not under the showcase, Settings or the welcome.
+    const backdropDrawn =
+      shell.visualBackdrop !== null &&
+      shell.trackLoaded &&
+      !pageHidden &&
+      !shell.showcase &&
+      !ourPageOpen
+    shell.visualBackdropDrawn = backdropDrawn
+    // The engine keeps listening for it while Settings, the welcome or the showcase covers it,
+    // though nothing is drawn then. Stopping and starting the engine moves SoundCloud's sound
+    // about 0.1 s and back (§21), and opening Settings over the page skipped the music each time
+    // (seen 2026-12-02). Only a page that is gone, or no track, lets it stop.
+    const backdropListening = shell.visualBackdrop !== null && shell.trackLoaded && !pageHidden
+    if (shell.visualBackdrop) {
+      shell.visualBackdrop.setVisible(backdropDrawn)
+      shell.visualBackdrop.setBounds({ x: 0, y: strip, width, height: height - strip })
+    }
     const visualViewDrawn =
       shell.visualView !== null && !pageHidden && !shell.showcase && !ourPageOpen
     // The showcase covers everything, our own bar included.
@@ -534,6 +570,7 @@ export function createShell(identity: Identity): Shell {
     if (visualStripFlipped) void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
     setVisualPlaceShown('strip', visualStripDrawn)
     setVisualPlaceShown('view', visualViewDrawn)
+    setVisualPlaceShown('backdrop', backdropListening)
 
     // Only when it actually flips — crossing the width is rare, and re-injecting on every
     // resize tick would rebuild the whole stylesheet dozens of times during a drag.
@@ -850,7 +887,7 @@ async function applyContentCss(shell: Shell, fullWidth: boolean, theme: string):
   // Read once: the theme's page CSS, and SoundCloud's palette for the mode it was made for —
   // or dark on glass, which is always dark (`pageMode`).
   const selected = theme === NO_THEME ? null : findTheme(theme)
-  const mode = pageMode(shell.glass, selected?.mode ?? null)
+  const mode = pageMode(seeThrough(shell), selected?.mode ?? null)
 
   const key = await webContents
     .insertCSS(
@@ -863,7 +900,7 @@ async function applyContentCss(shell: Shell, fullWidth: boolean, theme: string):
         minimalNavigation: shell.minimalNavigation ? minimalNavigationCss() : '',
         background: shell.background ? backgroundCss(shell.background) : '',
         autoHideHeader: shell.autoHideHeader,
-        glass: shell.glass ? glassCss() : '',
+        glass: seeThrough(shell) ? glassCss() : '',
         playerReserve,
         stripReserve,
         compactHeader,
@@ -892,11 +929,12 @@ export function sendFrameCss(shell: Shell): void {
   const { webContents } = shell.content
   if (webContents.isDestroyed()) return
   const selected = shell.theme === NO_THEME ? null : findTheme(shell.theme)
-  const mode = pageMode(shell.glass, selected?.mode ?? null)
+  // The frame's palette follows the page's: dark whenever the page is see-through.
+  const mode = pageMode(seeThrough(shell), selected?.mode ?? null)
   const css = buildFrameCss({
     palette: mode ? soundCloudPaletteCss(mode) : '',
     theme: selected ? contentCssOf(selected.sections) : '',
-    glass: shell.glass ? glassFrameCss() : ''
+    glass: seeThrough(shell) ? glassFrameCss() : ''
   })
   webContents.send(CH.frameCss, css)
 }
@@ -986,7 +1024,7 @@ export function setContentAppearance(
   setThemeMode(
     shell,
     pageMode(
-      shell.glass,
+      seeThrough(shell),
       options.theme === NO_THEME ? null : (findTheme(options.theme)?.mode ?? null)
     )
   )
@@ -1018,33 +1056,44 @@ function refreshGlass(shell: Shell): void {
   if (!shell.glass || tint === null || shell.window.isDestroyed()) return
   setWindowGlass(shell.window, null)
   shell.glass = setWindowGlass(shell.window, tint)
-  const colour = shell.glass
-    ? '#00000000'
-    : nativeTheme.shouldUseDarkColors
-      ? '#121212'
-      : '#f2f2f2'
-  shell.window.setBackgroundColor(colour)
+  setSeeThroughColours(shell)
   for (const view of [shell.header, shell.content]) {
-    if (!view.webContents.isDestroyed()) {
-      view.setBackgroundColor(colour)
-      view.webContents.invalidate()
-    }
+    if (!view.webContents.isDestroyed()) view.webContents.invalidate()
   }
+}
+
+/**
+ * Whether SoundCloud's page is see-through: on glass, and while the Visualizer is drawn behind it
+ * (§22, "Behind the page"), glass or not. The page's own stylesheet then clears its big surfaces
+ * and keeps SoundCloud's dark palette (`glassCss`, `pageMode`), as Glass always has.
+ */
+function seeThrough(shell: Shell): boolean {
+  return shell.glass || shell.visualBackdrop !== null
+}
+
+/**
+ * The window's and our views' own colours under the page. On glass everything is clear, down to
+ * the glass. Without it, while the Visualizer is behind the page, SoundCloud's view is clear and
+ * the window is SoundCloud's dark page colour: a plain dark ground for MilkDrop's light, under a
+ * page that is dark whatever SoundCloud's setting (`pageMode`). Otherwise, as the app's scheme is.
+ */
+function setSeeThroughColours(shell: Shell): void {
+  const solid = nativeTheme.shouldUseDarkColors ? '#121212' : '#f2f2f2'
+  const clear = '#00000000'
+  shell.window.setBackgroundColor(
+    shell.glass ? clear : shell.visualBackdrop ? '#121212' : solid
+  )
+  if (!shell.header.webContents.isDestroyed())
+    shell.header.setBackgroundColor(shell.glass ? clear : solid)
+  if (!shell.content.webContents.isDestroyed())
+    shell.content.setBackgroundColor(seeThrough(shell) ? clear : solid)
 }
 
 function setGlass(shell: Shell, tint: number | null): void {
   if (tint === shell.glassTint && shell.glass === (tint !== null)) return
   shell.glassTint = tint
   shell.glass = setWindowGlass(shell.window, tint)
-  const colour = shell.glass
-    ? '#00000000'
-    : nativeTheme.shouldUseDarkColors
-      ? '#121212'
-      : '#f2f2f2'
-  shell.window.setBackgroundColor(colour)
-  for (const view of [shell.header, shell.content]) {
-    if (!view.webContents.isDestroyed()) view.setBackgroundColor(colour)
-  }
+  setSeeThroughColours(shell)
 }
 
 /*
@@ -1138,7 +1187,7 @@ async function applyHeaderHidden(shell: Shell): Promise<void> {
   const previous = shell.headerHiddenKey
   const hidden = shell.autoHideHeader && !shell.headerRevealed && shell.embeddedShowing
   const key = hidden
-    ? await webContents.insertCSS(headerHiddenCss(shell.glass)).catch(() => null)
+    ? await webContents.insertCSS(headerHiddenCss(seeThrough(shell))).catch(() => null)
     : null
   if (generation !== shell.headerHiddenGeneration) {
     if (key) void webContents.removeInsertedCSS(key).catch(() => undefined)
@@ -1373,6 +1422,91 @@ export function setVisualStrip(shell: Shell, enabled: boolean): void {
 
   if (isDev) enableDevToolsShortcut(view)
   void view.webContents.loadURL(rendererUrl('visual-strip'))
+}
+
+/** The plugin chose a look behind the page, or dropped it. */
+export function setVisualBackdropWanted(shell: Shell, wanted: boolean): void {
+  if (wanted === shell.visualBackdropWanted) return
+  shell.visualBackdropWanted = wanted
+  syncVisualBackdrop(shell)
+}
+
+/**
+ * Make or remove the view behind the page. While it exists the page is see-through
+ * (`seeThrough`), glass or not, so taking it in or out re-dresses the page: its colours, its
+ * stylesheet and the overlays' dark or light.
+ */
+function syncVisualBackdrop(shell: Shell): void {
+  const want = shell.visualBackdropWanted
+  if (want === !!shell.visualBackdrop) return
+  makeOrRemoveVisualBackdrop(shell, want)
+  setSeeThroughColours(shell)
+  const selected = shell.theme === NO_THEME ? null : findTheme(shell.theme)
+  setThemeMode(shell, pageMode(seeThrough(shell), selected?.mode ?? null))
+  void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
+  void applyHeaderHidden(shell)
+}
+
+function makeOrRemoveVisualBackdrop(shell: Shell, want: boolean): void {
+  if (!want) {
+    const view = shell.visualBackdrop
+    shell.visualBackdrop = null
+    if (view) {
+      shell.window.contentView.removeChildView(view)
+      view.webContents.close()
+    }
+    shell.layout()
+    return
+  }
+
+  const view = new WebContentsView({
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/chrome.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      devTools: isDev
+    }
+  })
+  hardenSession(view.webContents.session, shell.identity)
+  routeNewWindowsToBrowser(view.webContents)
+  // Transparent: what is not MilkDrop's light is the glass under the window.
+  view.setBackgroundColor('#00000000')
+  view.setVisible(false)
+  shell.visualBackdrop = view
+  // The bottom of the window, under SoundCloud's page: the page takes every click and scroll.
+  shell.window.contentView.addChildView(view, 0)
+  shell.layout()
+
+  if (isDev) enableDevToolsShortcut(view)
+  void view.webContents.loadURL(rendererUrl('visual-backdrop'))
+}
+
+/**
+ * Move MilkDrop behind the page on (+1) or back (-1) a preset. Only while it is drawn there: it
+ * answers false otherwise, so a shortcut's key goes on to the view it was pressed in.
+ */
+export function stepBackdropPreset(shell: Shell, by: 1 | -1): boolean {
+  const view = shell.visualBackdrop
+  if (!view || !shell.visualBackdropDrawn || view.webContents.isDestroyed()) return false
+  view.webContents.send(CH.visualBackdropStep, by)
+  return true
+}
+
+/** Whether the preset showing behind the page is liked, for the menu's words. */
+export function backdropPresetLiked(shell: Shell): boolean {
+  return shell.visualBackdropPreset !== '' && getLikes().includes(shell.visualBackdropPreset)
+}
+
+/**
+ * Like the preset showing behind the page, or unlike it: from its shortcut or the right-click menu.
+ * Only while it is drawn and has shown one; false otherwise, so the key goes on to its view.
+ */
+export function likeBackdropPreset(shell: Shell): boolean {
+  if (!shell.visualBackdropDrawn || !shell.visualBackdropPreset) return false
+  toggleLikedPreset(shell.visualBackdropPreset)
+  return true
 }
 
 /** Whether SoundCloud has a track loaded, from now-playing: its player bar shows exactly then. */
@@ -1841,6 +1975,7 @@ export function rendererUrl(
     | 'showcase'
     | 'visual-strip'
     | 'visual-view'
+    | 'visual-backdrop'
     | 'audio'
 ): string {
   const devServer = process.env['ELECTRON_RENDERER_URL']

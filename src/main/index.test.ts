@@ -69,6 +69,7 @@ vi.mock('./window', () => ({
   setTrackLoaded: vi.fn(),
   setAudioStopped: vi.fn(),
   setVisualViewAvailable: vi.fn(),
+  setVisualBackdropWanted: vi.fn(),
   toggleVisualView: vi.fn(),
   closeVisualView: vi.fn()
 }))

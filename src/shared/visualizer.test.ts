@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
+  presetOrderFor,
+  readLikes,
+  readPresetName,
+  toggleLike,
   MILKDROP_MAX_PIXELS,
   NO_VISUALIZER,
   PEAK_HOLD_MS,
@@ -149,16 +153,13 @@ describe('readVisualFrame', () => {
 describe('readVisualizerConfig', () => {
   it('takes a look per place, with off, null or nothing meaning none', () => {
     expect(readVisualizerConfig({ showcase: 'ring' })).toEqual({
-      showcase: 'ring',
-      strip: null,
-      view: null,
-      presets: 'timed'
+      ...NO_VISUALIZER,
+      showcase: 'ring'
     })
     expect(readVisualizerConfig({ showcase: 'off', strip: 'wave', view: 'bars' })).toEqual({
-      showcase: null,
+      ...NO_VISUALIZER,
       strip: 'wave',
-      view: 'bars',
-      presets: 'timed'
+      view: 'bars'
     })
     expect(readVisualizerConfig({ showcase: 'off' })).toEqual(NO_VISUALIZER)
     expect(readVisualizerConfig({})).toEqual(NO_VISUALIZER)
@@ -167,13 +168,30 @@ describe('readVisualizerConfig', () => {
 
   it('takes MilkDrop in the showcase and the view of its own, and when it changes preset', () => {
     expect(readVisualizerConfig({ showcase: 'milkdrop', view: 'milkdrop' })).toEqual({
+      ...NO_VISUALIZER,
       showcase: 'milkdrop',
-      strip: null,
-      view: 'milkdrop',
-      presets: 'timed'
+      view: 'milkdrop'
     })
     for (const presets of ['timed', 'track', 'still'] as const)
       expect(readVisualizerConfig({ view: 'milkdrop', presets })?.presets).toBe(presets)
+  })
+
+  it('takes MilkDrop behind the page, and how strongly it shows there', () => {
+    expect(readVisualizerConfig({ backdrop: 'milkdrop' })).toEqual({
+      ...NO_VISUALIZER,
+      backdrop: 'milkdrop',
+      backdropStrength: 0.6
+    })
+    expect(
+      readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: 0.35 })
+    ).toMatchObject({
+      backdropStrength: 0.35
+    })
+    // Behind the page there is only light: bars would be the strip again.
+    expect(readVisualizerConfig({ backdrop: 'bars' })).toBeNull()
+    expect(readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: 0.1 })).toBeNull()
+    expect(readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: 2 })).toBeNull()
+    expect(readVisualizerConfig({ backdrop: 'milkdrop', backdropStrength: '0.5' })).toBeNull()
   })
 
   it('refuses unknown looks and places, and a look a place cannot draw', () => {
@@ -386,5 +404,44 @@ describe('drawDue', () => {
     expect(drawnAt(165)).toBe(55)
     expect(drawnAt(240)).toBe(60)
     expect(drawnAt(240, 0.2)).toBe(60)
+  })
+})
+
+describe('liked presets', () => {
+  const names = ['a', 'b', 'c', 'd']
+  // No shuffle, so the order can be read: the pool in its own order.
+  const still = (): number => 0.999
+
+  it('plays every preset, or only the liked ones', () => {
+    expect([...presetOrderFor(names, ['b', 'd'], false, still)].sort()).toEqual([0, 1, 2, 3])
+    expect([...presetOrderFor(names, ['b', 'd'], true, still)].sort()).toEqual([1, 3])
+  })
+
+  it('plays every one while none of the liked ones are in the pack', () => {
+    expect([...presetOrderFor(names, [], true, still)].sort()).toEqual([0, 1, 2, 3])
+    expect([...presetOrderFor(names, ['gone'], true, still)].sort()).toEqual([0, 1, 2, 3])
+  })
+
+  it('likes and unlikes by name, once each', () => {
+    expect(toggleLike(['a'], 'b')).toEqual(['a', 'b'])
+    expect(toggleLike(['a', 'b'], 'a')).toEqual(['b'])
+    expect(readLikes(['a', 'a', 7, '', 'b'])).toEqual(['a', 'b'])
+    expect(readLikes('a')).toEqual([])
+  })
+
+  it('takes a preset name only as a short line of text', () => {
+    expect(readPresetName('Geiss - Desert Rose 2')).toBe('Geiss - Desert Rose 2')
+    expect(readPresetName('')).toBeNull()
+    expect(readPresetName('two\nlines')).toBeNull()
+    expect(readPresetName('x'.repeat(301))).toBeNull()
+    expect(readPresetName(3)).toBeNull()
+  })
+
+  it('takes "liked only" from a plugin, and nothing else', () => {
+    expect(readVisualizerConfig({ view: 'milkdrop', presetSet: 'liked' })?.presetSet).toBe(
+      'liked'
+    )
+    expect(readVisualizerConfig({ view: 'milkdrop' })?.presetSet).toBe('all')
+    expect(readVisualizerConfig({ view: 'milkdrop', presetSet: 'favourites' })).toBeNull()
   })
 })

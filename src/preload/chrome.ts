@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { CH } from '@shared/ipc'
 import type {
+  ShowcaseControls,
+  ShowcasePlayback,
+  ShowcaseVolume,
+  ShowcaseVolumeLevel
+} from '@shared/showcase'
+import type {
   BrowserSessionImport,
   ChromeApi,
   NavState,
@@ -140,8 +146,18 @@ const api: ChromeApi = {
   nudgeLyrics: (seconds: number) => ipcRenderer.send(CH.lyricsNudge, seconds),
   onLyricsShown: (cb: (shown: boolean) => void) => subscribe(CH.lyricsShown, cb),
 
+  onVisualBackdropStep: (cb: (by: number) => void) => subscribe(CH.visualBackdropStep, cb),
+  reportBackdropPreset: (name: string) => ipcRenderer.send(CH.visualBackdropPreset, name),
+  getMilkdropLikes: () => ipcRenderer.invoke(CH.milkdropLikesGet) as Promise<string[]>,
+  onMilkdropLikes: (cb: (likes: string[]) => void) => subscribe(CH.milkdropLikesChanged, cb),
+
   openShowcase: () => ipcRenderer.send(CH.showcaseOpen),
   closeShowcase: () => ipcRenderer.send(CH.showcaseClose),
+  showcasePlayback: (action: ShowcasePlayback) => ipcRenderer.send(CH.showcasePlayback, action),
+  showcaseVolume: (action: ShowcaseVolume) =>
+    ipcRenderer.invoke(CH.showcaseVolume, action) as Promise<ShowcaseVolumeLevel>,
+  getShowcaseControls: () =>
+    ipcRenderer.invoke(CH.showcaseControlsGet) as Promise<ShowcaseControls>,
 
   onAudioConfig: (cb: (config: AudioConfig) => void) => subscribe(CH.audioConfigure, cb),
   reportAudio: (report: AudioReport) => ipcRenderer.send(CH.audioReport, report),

@@ -28,6 +28,9 @@ import {
   setTrackLoaded,
   setAudioStopped,
   setVisualViewAvailable,
+  setVisualBackdropWanted,
+  stepBackdropPreset,
+  likeBackdropPreset,
   toggleVisualView,
   closeVisualView,
   rendererUrl,
@@ -53,7 +56,8 @@ import {
   setVisualViewLook
 } from './visualizer'
 import { readAudioReport } from '@shared/audio'
-import { LOOKS_FOR, readVisualFrame } from '@shared/visualizer'
+import { LOOKS_FOR, readPresetName, readVisualFrame } from '@shared/visualizer'
+import { getLikes, onLikesChange } from './milkdrop-likes'
 import {
   getLyricsState,
   noticeNowPlaying,
@@ -96,6 +100,7 @@ import {
 } from './shortcuts'
 import type { ShortcutAction } from './shortcuts'
 import { changeVolume, playbackAvailability, pressPlayback, startPlayback } from './playback'
+import { isShowcasePlayback, isShowcaseVolume } from '@shared/showcase'
 import { nextZoom } from '@shared/shortcuts'
 import type { ShortcutStatus } from '@shared/shortcuts'
 import { watchSignOutLoop } from './sign-out-loop'
@@ -596,6 +601,7 @@ function showMainWindow(): void {
         next.player,
         next.visualStrip,
         next.visualView,
+        next.visualBackdrop,
         next.contextMenu,
         next.status,
         next.lyrics,
@@ -823,7 +829,8 @@ function registerIpc(): void {
       shell.status,
       shell.lyrics,
       shell.showcase,
-      shell.visualView
+      shell.visualView,
+      shell.visualBackdrop
     ].some((view) => view?.webContents === event.sender)
 
   ipcMain.handle(CH.nowPlayingGet, (e) => (fromOurViews(e) ? getNowPlaying() : null))
@@ -963,11 +970,26 @@ function registerIpc(): void {
     shell !== null && event.sender === shell.lyrics?.webContents
   const fromShowcase = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean =>
     shell !== null && event.sender === shell.showcase?.webContents
+  // The showcase's own controls, through the one route to SoundCloud's player (main/playback.ts).
+  ipcMain.on(CH.showcasePlayback, (e, action: unknown) => {
+    if (fromShowcase(e) && isShowcasePlayback(action)) pressPlayback(action)
+  })
+  ipcMain.handle(CH.showcaseVolume, (e, action: unknown) =>
+    fromShowcase(e) && isShowcaseVolume(action) ? changeVolume(action) : null
+  )
+  ipcMain.handle(CH.showcaseControlsGet, (e) => {
+    if (!fromShowcase(e)) return null
+    const can = playbackAvailability()
+    return { playback: can.playback === 'ready', volume: can.volume === 'ready' }
+  })
   const fromVisualStrip = (event: Electron.IpcMainInvokeEvent): boolean =>
     shell !== null && event.sender === shell.visualStrip?.webContents
   const fromVisualView = (
     event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
   ): boolean => shell !== null && event.sender === shell.visualView?.webContents
+  const fromVisualBackdrop = (
+    event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
+  ): boolean => shell !== null && event.sender === shell.visualBackdrop?.webContents
   ipcMain.on(CH.lyricsToggle, (e) => {
     if (shell && (fromChrome(e) || e.sender === shell.player?.webContents)) toggleLyrics(shell)
   })
@@ -1036,13 +1058,32 @@ function registerIpc(): void {
         ? shell.visualStrip
         : null
     const own = shell.showcase ? null : shell.visualView
-    for (const view of [shell.showcase, strip, own]) {
+    const backdrop = shell.visualBackdropDrawn ? shell.visualBackdrop : null
+    for (const view of [shell.showcase, strip, own, backdrop]) {
       if (view && !view.webContents.isDestroyed())
         view.webContents.send(CH.visualFrameChanged, frame)
     }
   })
+  // The preset showing behind the page, so its like shortcut and menu item know what to like.
+  ipcMain.on(CH.visualBackdropPreset, (e, raw: unknown) => {
+    const name = readPresetName(raw)
+    if (shell && name !== null && fromVisualBackdrop(e)) shell.visualBackdropPreset = name
+  })
+  // The liked presets, to the views that draw MilkDrop, and again on every change.
+  ipcMain.handle(CH.milkdropLikesGet, (e) =>
+    fromShowcase(e) || fromVisualView(e) || fromVisualBackdrop(e) ? getLikes() : null
+  )
+  onLikesChange((likes) => {
+    if (!shell) return
+    for (const view of [shell.showcase, shell.visualView, shell.visualBackdrop]) {
+      if (view && !view.webContents.isDestroyed())
+        view.webContents.send(CH.milkdropLikesChanged, likes)
+    }
+  })
   ipcMain.handle(CH.visualizerGet, (e) =>
-    fromShowcase(e) || fromVisualStrip(e) || fromVisualView(e) ? getVisualizer() : null
+    fromShowcase(e) || fromVisualStrip(e) || fromVisualView(e) || fromVisualBackdrop(e)
+      ? getVisualizer()
+      : null
   )
   // The strip's band goes while the engine has stepped aside: it would have nothing to draw.
   onAudioStatusChange((status) => {
@@ -1054,7 +1095,16 @@ function registerIpc(): void {
     // can be opened only then.
     setVisualStrip(shell, config.strip !== null)
     setVisualViewAvailable(shell, config.view !== null)
-    for (const view of [shell.showcase, shell.visualStrip, shell.visualView]) {
+    const backdropWas = shell.visualBackdropWanted
+    setVisualBackdropWanted(shell, config.backdrop !== null)
+    // The Background steps aside for it, and comes back after (`currentBackground`).
+    if (backdropWas !== shell.visualBackdropWanted) applyLiveSettings()
+    for (const view of [
+      shell.showcase,
+      shell.visualStrip,
+      shell.visualView,
+      shell.visualBackdrop
+    ]) {
       if (view && !view.webContents.isDestroyed())
         view.webContents.send(CH.visualizerChanged, config)
     }
@@ -1222,7 +1272,8 @@ function broadcastNowPlaying(nowPlaying: NowPlaying | null): void {
     shell.status,
     shell.lyrics,
     shell.showcase,
-    shell.visualView
+    shell.visualView,
+    shell.visualBackdrop
   ]) {
     if (view && !view.webContents.isDestroyed()) {
       view.webContents.send(CH.nowPlayingChanged, nowPlaying)
@@ -1421,7 +1472,8 @@ function currentThemePictures(): Record<string, string> {
  * The page is wearing its theme: in a moment, take a picture of the whole window if it has none
  * of this CSS yet.
  * Only while the page itself is on screen as the theme draws it: not on glass (the picture would
- * show the glass, not the theme), not behind a page status, not in a hidden window.
+ * show the glass, not the theme), not while the Visualizer is behind the page, which makes it
+ * see-through and dark in the same way, not behind a page status, not in a hidden window.
  */
 function notePagePicture(): void {
   const current = shell
@@ -1446,6 +1498,7 @@ function notePagePicture(): void {
       shell === current &&
       selectedTheme() === id &&
       !current.glass &&
+      !current.visualBackdrop &&
       !(current.pageStatus && hidesPage(current.pageStatus)) &&
       current.window.isVisible() &&
       !current.window.isMinimized() &&
@@ -1474,7 +1527,7 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
   const volume =
     (action: Parameters<typeof changeVolume>[0]): ShortcutAction =>
     () => {
-      changeVolume(action)
+      void changeVolume(action)
       return true
     }
   /**
@@ -1516,6 +1569,9 @@ function shortcutActions(): Partial<Record<SettingKey, ShortcutAction>> {
     'shortcuts.zoomIn': zoom((current) => nextZoom(current, 'in')),
     'shortcuts.zoomOut': zoom((current) => nextZoom(current, 'out')),
     'shortcuts.zoomReset': zoom(() => 100),
+    'shortcuts.backdropNextPreset': () => shell !== null && stepBackdropPreset(shell, 1),
+    'shortcuts.backdropPreviousPreset': () => shell !== null && stepBackdropPreset(shell, -1),
+    'shortcuts.backdropLikePreset': () => shell !== null && likeBackdropPreset(shell),
     'shortcuts.focusNext': (from) =>
       shell !== null && from !== null && moveFocusFrom(shell, from, false),
     'shortcuts.focusPrevious': (from) =>
@@ -1538,6 +1594,8 @@ function currentBackground(): 'none' | 'artwork' | 'picture' {
   // Glass is the background while it is on: a picture laid over it hid the glass, and its
   // full-window blur is the kind of see-through effect that smeared on scroll (2026-11-10).
   if (glassWanted()) return 'none'
+  // The same while the Visualizer is drawn behind the page: a picture over it would hide it.
+  if (getVisualizer().backdrop !== null) return 'none'
   const theme = findTheme(selectedTheme())
   return backgroundSource(
     settings.get('appearance.background'),

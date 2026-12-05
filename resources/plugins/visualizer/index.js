@@ -5,8 +5,9 @@
  * Written only against the `bsc` API, like the Equaliser and Pitch. A plugin has no screen of its
  * own, so this one does not draw: it tells the app which look it wants in each place
  * (`bsc.audio.visualize`), and the app's own views draw it from the audio engine's sound. Its
- * settings are the look in each place: the full-screen view, the strip above the player, and a
- * view of its own over SoundCloud's page; and when MilkDrop moves on to another preset.
+ * settings are the look in each place: the full-screen view, the strip above the player, a view
+ * of its own over SoundCloud's page, and behind the page (MilkDrop's light alone,
+ * as strongly as its own setting says); and when MilkDrop moves on to another preset.
  *
  * It is a plugin, off until turned on, so that it can never be what breaks SoundCloud: turned
  * off, crashed or uninstalled, the app drops its request, nothing is drawn, and the engine stops
@@ -20,8 +21,12 @@
 
 /** @type {PluginApi | null} */
 let api = null
-/** @type {{ showcase: VisualLook | 'off', strip: VisualLook | 'off', view: VisualLook | 'off' }} */
-let looks = { showcase: 'off', strip: 'off', view: 'off' }
+/** @type {{ showcase: VisualLook | 'off', strip: VisualLook | 'off', view: VisualLook | 'off', backdrop: 'milkdrop' | 'off' }} */
+let looks = { showcase: 'off', strip: 'off', view: 'off', backdrop: 'off' }
+/** How strongly it shows behind the page, as the app takes it: 0.2 to 1. */
+let backdropStrength = 0.6
+/** Which presets MilkDrop plays. @type {'all' | 'liked'} */
+let presetSet = 'all'
 /** @type {MilkdropChange} */
 let presets = 'timed'
 let reducedMotion = false
@@ -34,8 +39,11 @@ let engine = { state: 'off', message: '' }
 const LOOKS = {
   showcase: ['bars', 'ring', 'wave', 'milkdrop'],
   strip: ['bars', 'wave'],
-  view: ['bars', 'wave', 'milkdrop']
+  view: ['bars', 'wave', 'milkdrop'],
+  backdrop: ['milkdrop']
 }
+/** The strength setting's choices, as opacities. */
+const STRENGTHS = { soft: 0.35, medium: 0.6, strong: 0.9 }
 /** @type {MilkdropChange[]} */
 const PRESET_CHANGES = ['timed', 'track', 'still']
 
@@ -79,11 +87,18 @@ function apply(values) {
   looks = {
     showcase: lookOf(values['showcase'], LOOKS.showcase),
     strip: lookOf(values['strip'], LOOKS.strip),
-    view: lookOf(values['view'], LOOKS.view)
+    view: lookOf(values['view'], LOOKS.view),
+    backdrop: values['backdrop'] === 'milkdrop' ? 'milkdrop' : 'off'
   }
+  const strength = values['backdropStrength']
+  backdropStrength =
+    strength === 'soft' || strength === 'medium' || strength === 'strong'
+      ? STRENGTHS[strength]
+      : 0.6
+  presetSet = values['presetSet'] === 'liked' ? 'liked' : 'all'
   presets = PRESET_CHANGES.find((change) => change === values['presets']) ?? 'timed'
   bsc.audio
-    .visualize({ ...looks, presets })
+    .visualize({ ...looks, presets, backdropStrength, presetSet })
     .then((answer) => {
       reducedMotion = answer.reducedMotion
       milkdrop = answer.milkdrop
@@ -101,6 +116,7 @@ function placesWords() {
   if (looks.showcase !== 'off') places.push('in the full-screen view')
   if (looks.strip !== 'off') places.push('above the player')
   if (looks.view !== 'off') places.push('in its own view')
+  if (looks.backdrop !== 'off') places.push('behind the page')
   const last = places.pop()
   if (!last) return ''
   return places.length > 0 ? `${places.join(', ')} and ${last}` : last
@@ -127,13 +143,14 @@ function showStatus() {
     api.status.set({ lead: 'Not working', problem: engine.message })
     return
   }
-  const wantsMilkdrop = looks.showcase === 'milkdrop' || looks.view === 'milkdrop'
+  const wantsMilkdrop =
+    looks.showcase === 'milkdrop' || looks.view === 'milkdrop' || looks.backdrop === 'milkdrop'
   if (wantsMilkdrop && !milkdrop) {
     api.status.set({
       lead: 'On',
       detail: `It shows ${where} while music plays.`,
       problem:
-        'MilkDrop needs hardware acceleration (Settings → Advanced), so Bars show in its place.'
+        'MilkDrop needs hardware acceleration (Settings → Advanced), so Bars show in its place, and nothing behind the page.'
     })
     return
   }

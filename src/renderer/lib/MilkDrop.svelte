@@ -7,12 +7,14 @@
     VISUAL_WAVE,
     drawDue,
     milkdropRenderSize,
-    presetOrder,
+    presetOrderFor,
     stepIndex
   } from '@shared/visualizer'
   import type { MilkdropChange, VisualWave } from '@shared/visualizer'
   import { startMilkdrop } from './milkdrop'
   import type { Milkdrop } from './milkdrop'
+  import { createGlow } from './glow'
+  import type { Glow } from './glow'
 
   /*
    * MilkDrop, drawn (CLAUDE.md §22): Butterchurn's WebGL renderer playing MilkDrop's presets from
@@ -49,6 +51,16 @@
      * shaded by.
      */
     hidden?: boolean
+    /**
+     * Its light alone, black taken out (lib/glow.ts): for behind SoundCloud's page, where what is
+     * not light must be the glass under the window. MilkDrop then draws into a canvas of its own,
+     * out of the document, and this one shows it through the pass.
+     */
+    glow?: boolean
+    /** Its opacity once drawn, 0 to 1: how strongly it shows. */
+    strength?: number
+    /** Only the presets the listener liked (all of them while none are liked). */
+    onlyLiked?: boolean
     /** The preset showing, by name, each time it changes. */
     onpreset?: (name: string) => void
     /** It could not start. */
@@ -60,6 +72,9 @@
     running,
     shade = false,
     hidden = false,
+    glow = false,
+    strength = 1,
+    onlyLiked = false,
     onpreset,
     onfail
   }: Props = $props()
@@ -78,6 +93,13 @@
   let drawn = $state(false)
 
   let milkdrop: Milkdrop | null = null
+  /** The liked presets' names, as main keeps them. */
+  let likes = $state<string[]>([])
+  /** The preset showing, by name, so a new order can keep it when it is still in it. */
+  let showing = ''
+  /** With `glow`: the canvas MilkDrop draws into, and the pass that shows it. */
+  let source: HTMLCanvasElement | null = null
+  let glowPass: Glow | null = null
   let order: number[] = []
   /** Where in `order` the preset wanted now is. */
   let at = 0
@@ -100,22 +122,52 @@
     const target = canvas
     if (REDUCED_MOTION || !target) return
     let alive = true
-    const stop = window.bsc.onVisualFrame((frame) => {
+    const stopFrames = window.bsc.onVisualFrame((frame) => {
       if (!frame.wave) return
       wave = frame.wave
       waveAt = performance.now()
     })
+    const stopLikes = window.bsc.onMilkdropLikes((next) => {
+      likes = next
+    })
+    void window.bsc.getMilkdropLikes().then((next) => {
+      if (next) likes = next
+    })
+    const stop = (): void => {
+      stopFrames()
+      stopLikes()
+    }
     const size = milkdropRenderSize(window.innerWidth, window.innerHeight)
     target.width = size.width
     target.height = size.height
-    startMilkdrop(target, size.width, size.height).then(
+    let drawInto = target
+    if (glow) {
+      glowPass = createGlow(target)
+      if (!glowPass) {
+        console.warn('[milkdrop] no WebGL 2 for its light alone')
+        status = 'failed'
+        onfail?.()
+        stop()
+        return
+      }
+      glowPass.resize(size.width, size.height)
+      source = document.createElement('canvas')
+      source.width = size.width
+      source.height = size.height
+      drawInto = source
+    }
+    startMilkdrop(drawInto, size.width, size.height).then(
       async (started) => {
         if (!alive) {
           started.visualizer.loseGLContext()
           return
         }
         milkdrop = started
-        order = presetOrder(started.presets.length)
+        order = presetOrderFor(
+          started.presets.map((entry) => entry.name),
+          likes,
+          onlyLiked
+        )
         // Ready only once a preset has compiled: a CSP that refused WebAssembly would refuse
         // every one, and Bars should then take its place rather than an empty room.
         for (let first = 0; first < START_TRIES && !loadedAny; first++) await show(first, 0)
@@ -144,7 +196,23 @@
       // Its WebGL context goes now, not whenever the garbage collector gets to it.
       milkdrop?.visualizer.loseGLContext()
       milkdrop = null
+      glowPass?.dispose()
+      glowPass = null
+      source = null
     }
+  })
+
+  // "Liked only" turned on or off, or a like changed while it is on: a new order of the presets
+  // it may play. The one showing stays when it is still among them; otherwise the first comes on.
+  $effect(() => {
+    const only = onlyLiked
+    const liked = likes
+    if (status !== 'ready' || !milkdrop) return
+    const names = milkdrop.presets.map((entry) => entry.name)
+    order = presetOrderFor(names, liked, only)
+    const keep = order.findIndex((i) => names[i] === showing)
+    if (keep >= 0) at = keep
+    else void show(0, MILKDROP_STEP_BLEND_SECONDS)
   })
 
   // It moves while SoundCloud plays.
@@ -193,6 +261,7 @@
         try {
           await milkdrop.visualizer.loadPreset(entry.preset, blendSeconds)
           loadedAny = true
+          showing = entry.name
           if (at === wanted) onpreset?.(entry.name)
         } catch (error) {
           // That one stays out; the one showing goes on.
@@ -235,6 +304,8 @@
     milkdrop.visualizer.render({
       audioLevels: { timeByteArray: mixed, timeByteArrayL: left, timeByteArrayR: right }
     })
+    // Its frame is still in the canvas until this task ends: show it as light alone.
+    if (glowPass && source) glowPass.draw(source)
     if (!drawn) drawn = true
   }
 
@@ -245,6 +316,11 @@
     if (size.width === canvas.width && size.height === canvas.height) return
     canvas.width = size.width
     canvas.height = size.height
+    if (source) {
+      source.width = size.width
+      source.height = size.height
+    }
+    glowPass?.resize(size.width, size.height)
     milkdrop.visualizer.setRendererSize(size.width, size.height)
     // Resizing clears the canvas: draw again even while paused.
     previewUntil = performance.now() + 100
@@ -257,6 +333,7 @@
     bind:this={canvas}
     class:shade
     class:drawn={drawn && !hidden}
+    style:--strength={strength}
     aria-hidden="true"
     data-bsc-visualizer
     data-look="milkdrop"
@@ -278,7 +355,7 @@
   }
 
   canvas.drawn {
-    opacity: 1;
+    opacity: var(--strength, 1);
   }
 
   canvas.shade {

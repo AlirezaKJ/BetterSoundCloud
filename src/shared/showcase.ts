@@ -222,6 +222,32 @@ function fromHsl(h: number, s: number, l: number): Rgb {
   return { r: hue(h + 1 / 3) * 255, g: hue(h) * 255, b: hue(h - 1 / 3) * 255 }
 }
 
+/** What the showcase's controls can ask for: playback, or BetterSoundCloud's own volume. */
+export const SHOWCASE_PLAYBACK = ['playPause', 'next', 'previous'] as const
+export type ShowcasePlayback = (typeof SHOWCASE_PLAYBACK)[number]
+export const SHOWCASE_VOLUME = ['up', 'down', 'mute'] as const
+export type ShowcaseVolume = (typeof SHOWCASE_VOLUME)[number]
+
+export function isShowcasePlayback(value: unknown): value is ShowcasePlayback {
+  return (SHOWCASE_PLAYBACK as readonly unknown[]).includes(value)
+}
+
+export function isShowcaseVolume(value: unknown): value is ShowcaseVolume {
+  return (SHOWCASE_VOLUME as readonly unknown[]).includes(value)
+}
+
+/** Whether the showcase's playback and volume buttons can do anything on this computer. */
+export type ShowcaseControls = { playback: boolean; volume: boolean }
+
+/** BetterSoundCloud's level in the system mixer after a volume press, or null with no sound yet. */
+export type ShowcaseVolumeLevel = { level: number; muted: boolean } | null
+
+/** "62%", or "Muted". */
+export function volumeLabel(volume: ShowcaseVolumeLevel): string {
+  if (!volume) return ''
+  return volume.muted ? 'Muted' : `${Math.round(Math.min(1, Math.max(0, volume.level)) * 100)}%`
+}
+
 /** Whole seconds as a clock, the way SoundCloud writes it: `3:07`, or `1:02:30` past an hour. */
 export function formatClock(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))

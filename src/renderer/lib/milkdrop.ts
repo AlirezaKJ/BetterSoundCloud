@@ -1,4 +1,5 @@
-// MilkDrop is drawn by Butterchurn 3.0's beta (MIT) with its `minimal` preset pack (MIT). Their
+// MilkDrop is drawn by Butterchurn 3.0's beta (MIT) with its `all` preset pack (MIT): 472 presets,
+// every one EEL (measured 2026-12-02), where `minimal` had 29. Their
 // licences, and those of what Butterchurn bundles, ship with the app in
 // resources/licenses/butterchurn.txt, since the bundler drops licence comments.
 import type { Visualizer } from 'butterchurn'
@@ -28,7 +29,7 @@ export async function startMilkdrop(
 ): Promise<Milkdrop> {
   const [library, pack] = await Promise.all([
     import('butterchurn'),
-    import('butterchurn-presets/dist/minimal.min.js')
+    import('butterchurn-presets/dist/all.js')
   ])
   const presets = readPresetPack(pack)
   if (presets.length === 0) throw new Error('the preset pack holds no presets it can run')

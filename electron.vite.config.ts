@@ -86,6 +86,7 @@ export default defineConfig({
           showcase: resolve('src/renderer/showcase/index.html'),
           'visual-strip': resolve('src/renderer/visual-strip/index.html'),
           'visual-view': resolve('src/renderer/visual-view/index.html'),
+          'visual-backdrop': resolve('src/renderer/visual-backdrop/index.html'),
           audio: resolve('src/renderer/audio/index.html')
         }
       }

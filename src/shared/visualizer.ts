@@ -55,21 +55,32 @@ export const VISUAL_LOOKS = ['bars', 'ring', 'wave', 'milkdrop'] as const
 export type VisualLook = (typeof VISUAL_LOOKS)[number]
 /**
  * Where a visualizer can show (§22): `showcase`, the full-screen view; `strip`, bars standing on
- * SoundCloud's player bar while browsing; `view`, a view of its own over SoundCloud's page area.
+ * SoundCloud's player bar while browsing; `view`, a view of its own over SoundCloud's page area;
+ * `backdrop`, behind SoundCloud's page, which is see-through while it is chosen (on glass or
+ * not), the light of MilkDrop's picture with its black taken out.
  */
-export const VISUAL_PLACES = ['showcase', 'strip', 'view'] as const
+export const VISUAL_PLACES = ['showcase', 'strip', 'view', 'backdrop'] as const
 export type VisualPlace = (typeof VISUAL_PLACES)[number]
 
 /**
  * Which looks each place can draw. The ring follows the sleeve, which only the showcase has; the
  * strip and the view of its own have no sleeve, so they take the looks drawn in a band. MilkDrop
- * fills a whole room, so never the strip, which floats over SoundCloud's page.
+ * fills a whole room, so never the strip, which floats over SoundCloud's page. Behind the page only
+ * MilkDrop: what fills the whole window there is light moving under the page, and bars would be the
+ * strip again.
  */
 export const LOOKS_FOR: Readonly<Record<VisualPlace, readonly VisualLook[]>> = {
   showcase: ['bars', 'ring', 'wave', 'milkdrop'],
   strip: ['bars', 'wave'],
-  view: ['bars', 'wave', 'milkdrop']
+  view: ['bars', 'wave', 'milkdrop'],
+  backdrop: ['milkdrop']
 }
+
+/**
+ * How strongly the backdrop shows, as its opacity: from a hint to full. The page's words sit over
+ * it, so the default leaves them easy to read on a busy preset.
+ */
+export const BACKDROP_STRENGTH = { min: 0.2, max: 1, default: 0.6 } as const
 
 /**
  * When MilkDrop moves on to another preset by itself: every so often (`timed`), with each new
@@ -83,15 +94,27 @@ export type VisualizerConfig = {
   readonly showcase: VisualLook | null
   readonly strip: VisualLook | null
   readonly view: VisualLook | null
+  readonly backdrop: VisualLook | null
   /** When MilkDrop changes preset, wherever it is drawn. */
   readonly presets: MilkdropChange
+  /** How strongly the backdrop shows (`BACKDROP_STRENGTH`). */
+  readonly backdropStrength: number
+  /** Which presets MilkDrop plays, wherever it is drawn: all of them, or the liked ones. */
+  readonly presetSet: PresetSet
 }
+
+/** Which presets MilkDrop plays: every one, or only those the listener liked. */
+export const PRESET_SETS = ['all', 'liked'] as const
+export type PresetSet = (typeof PRESET_SETS)[number]
 
 export const NO_VISUALIZER: VisualizerConfig = {
   showcase: null,
   strip: null,
   view: null,
-  presets: 'timed'
+  backdrop: null,
+  presets: 'timed',
+  backdropStrength: BACKDROP_STRENGTH.default,
+  presetSet: 'all'
 }
 
 /**
@@ -103,25 +126,42 @@ export type VisualViewState = { readonly available: boolean; readonly open: bool
 /**
  * A plugin's `bsc.audio.visualize` argument, shaped: null asks for nothing; an object names a look
  * per place, where 'off', null or nothing means none, and may say when MilkDrop changes preset
- * (`presets`, `timed` if not). Anything else is refused (null), so a mistake is an error in the
- * plugin's log, not a visualizer that silently does not show.
+ * (`presets`, `timed` if not) and how strongly the backdrop shows (`backdropStrength`, from 0.2 to
+ * 1). Anything else is refused (null), so a mistake is an error in the plugin's log, not a
+ * visualizer that silently does not show.
  */
 export function readVisualizerConfig(raw: unknown): VisualizerConfig | null {
   if (raw === null) return NO_VISUALIZER
   if (typeof raw !== 'object' || Array.isArray(raw)) return null
   const given = raw as Record<string, unknown>
-  const keys: readonly string[] = [...VISUAL_PLACES, 'presets']
+  const keys: readonly string[] = [...VISUAL_PLACES, 'presets', 'backdropStrength', 'presetSet']
   if (Object.keys(given).some((key) => !keys.includes(key))) return null
   const showcase = readLook(given['showcase'], 'showcase')
   const strip = readLook(given['strip'], 'strip')
   const view = readLook(given['view'], 'view')
+  const backdrop = readLook(given['backdrop'], 'backdrop')
   const presets =
     given['presets'] === undefined
       ? 'timed'
       : MILKDROP_CHANGES.find((change) => change === given['presets'])
+  const strength = given['backdropStrength']
+  const backdropStrength =
+    strength === undefined
+      ? BACKDROP_STRENGTH.default
+      : typeof strength === 'number' &&
+          strength >= BACKDROP_STRENGTH.min &&
+          strength <= BACKDROP_STRENGTH.max
+        ? strength
+        : undefined
   if (showcase === undefined || strip === undefined || view === undefined) return null
-  if (presets === undefined) return null
-  return { showcase, strip, view, presets }
+  const presetSet =
+    given['presetSet'] === undefined
+      ? 'all'
+      : PRESET_SETS.find((set) => set === given['presetSet'])
+  if (backdrop === undefined || presets === undefined || backdropStrength === undefined)
+    return null
+  if (presetSet === undefined) return null
+  return { showcase, strip, view, backdrop, presets, backdropStrength, presetSet }
 }
 
 /** A look for a place, null for none, undefined for nonsense. */
@@ -449,6 +489,55 @@ export function milkdropRenderSize(
     width: Math.max(16, Math.round(w * scale)),
     height: Math.max(16, Math.round(h * scale))
   }
+}
+
+/** The longest preset name kept: the pack's longest is about 160 characters. */
+const PRESET_NAME_MAX = 300
+/** How many likes are kept: far more than the pack has, so a bad file cannot grow without end. */
+const LIKES_MAX = 2000
+
+/** A preset's name as a view reports it, checked; null for anything else. */
+export function readPresetName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  // eslint-disable-next-line no-control-regex
+  if (raw.length === 0 || raw.length > PRESET_NAME_MAX || /[\u0000-\u001f]/.test(raw))
+    return null
+  return raw
+}
+
+/** The liked presets, as stored or sent: names, once each, in the order they were liked. */
+export function readLikes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const names: string[] = []
+  for (const item of raw) {
+    const name = readPresetName(item)
+    if (name !== null && !names.includes(name)) names.push(name)
+    if (names.length >= LIKES_MAX) break
+  }
+  return names
+}
+
+/** The likes with `name` added, or taken away if it was there. */
+export function toggleLike(likes: readonly string[], name: string): string[] {
+  return likes.includes(name) ? likes.filter((one) => one !== name) : [...likes, name]
+}
+
+/**
+ * The order MilkDrop plays the pack in: indices into `names`, shuffled. With `onlyLiked`, only the
+ * liked ones; with none of those in the pack, every one, so "Liked only" with nothing liked yet
+ * still plays something.
+ */
+export function presetOrderFor(
+  names: readonly string[],
+  likes: readonly string[],
+  onlyLiked: boolean,
+  random: () => number = Math.random
+): number[] {
+  const liked = new Set(likes)
+  const every = names.map((_, i) => i)
+  const pool = onlyLiked ? every.filter((i) => liked.has(names[i] ?? '')) : every
+  const use = pool.length > 0 ? pool : every
+  return presetOrder(use.length, random).map((i) => use[i] ?? 0)
 }
 
 /**
