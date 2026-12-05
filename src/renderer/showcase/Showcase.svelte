@@ -69,6 +69,8 @@
   /** Where the volume landed after a press, shown for a moment. */
   let volume = $state<ShowcaseVolumeLevel>(null)
   let volumeTimer: ReturnType<typeof setTimeout> | null = null
+  /** Whether we are muted, as the last press answered: it outlives the level's moment. */
+  let muted = $state(false)
   let sleeve = $state<HTMLElement | null>(null)
   let art = $state<HTMLElement | null>(null)
   let notes = $state<HTMLElement | null>(null)
@@ -124,6 +126,8 @@
       if (event.key === 'Escape') window.bsc.closeShowcase()
       else if (event.key === 'ArrowDown') milkdrop?.step(1)
       else if (event.key === 'ArrowUp') milkdrop?.step(-1)
+      // Space on a focused button presses that button, as everywhere: only elsewhere is it play.
+      else if (event.key === ' ' && event.target instanceof HTMLButtonElement) wake()
       else if (event.key === ' ' && !event.repeat) press('playPause', event)
       else if (event.key === 'ArrowRight' && !event.repeat) press('next', event)
       else if (event.key === 'ArrowLeft' && !event.repeat) press('previous', event)
@@ -170,6 +174,7 @@
     if (!controls.volume) return
     void window.bsc.showcaseVolume(action).then((next) => {
       volume = next
+      if (next) muted = next.muted
       if (volumeTimer) clearTimeout(volumeTimer)
       volumeTimer = setTimeout(() => {
         volume = null
@@ -437,7 +442,7 @@
       'M4 10v4h4l5 4V6l-5 4zM16 12h5M18.5 9.5v5'
     )}
     {@render control(
-      volume?.muted ? 'Unmute' : 'Mute',
+      muted ? 'Unmute' : 'Mute',
       'M',
       controls.volume,
       () => turn('mute'),

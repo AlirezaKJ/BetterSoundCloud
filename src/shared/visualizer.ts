@@ -56,8 +56,8 @@ export type VisualLook = (typeof VISUAL_LOOKS)[number]
 /**
  * Where a visualizer can show (§22): `showcase`, the full-screen view; `strip`, bars standing on
  * SoundCloud's player bar while browsing; `view`, a view of its own over SoundCloud's page area;
- * `backdrop`, behind SoundCloud's page while Glass makes it see-through, the light of MilkDrop's
- * picture with its black taken out.
+ * `backdrop`, behind SoundCloud's page, which is see-through while it is chosen (on glass or
+ * not), the light of MilkDrop's picture with its black taken out.
  */
 export const VISUAL_PLACES = ['showcase', 'strip', 'view', 'backdrop'] as const
 export type VisualPlace = (typeof VISUAL_PLACES)[number]
@@ -491,10 +491,6 @@ export function milkdropRenderSize(
   }
 }
 
-/**
- * The order presets come in: every one once before any comes again, shuffled (Fisher–Yates), as
- * MilkDrop picks at random. `random` returns [0, 1), so tests can fix it.
- */
 /** The longest preset name kept: the pack's longest is about 160 characters. */
 const PRESET_NAME_MAX = 300
 /** How many likes are kept: far more than the pack has, so a bad file cannot grow without end. */
@@ -544,6 +540,10 @@ export function presetOrderFor(
   return presetOrder(use.length, random).map((i) => use[i] ?? 0)
 }
 
+/**
+ * The order presets come in: every one once before any comes again, shuffled (Fisher–Yates), as
+ * MilkDrop picks at random. `random` returns [0, 1), so tests can fix it.
+ */
 export function presetOrder(count: number, random: () => number = Math.random): number[] {
   const order = Array.from({ length: Math.max(0, count) }, (_, i) => i)
   for (let i = order.length - 1; i > 0; i--) {

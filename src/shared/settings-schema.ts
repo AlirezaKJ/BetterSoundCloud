@@ -570,7 +570,9 @@ export const SETTINGS = {
   },
   'shortcuts.backdropLikePreset': {
     kind: 'keys',
-    default: 'CommandOrControl+Alt+L',
+    // Not Ctrl+Alt+L: on Windows AltGr is Ctrl+Alt, so that is how a Polish keyboard types ł, and
+    // it locks the screen on several Linux desktops.
+    default: 'CommandOrControl+Shift+L',
     label: 'Like the preset behind the page',
     section: 'shortcuts',
     group: 'Visualizer',

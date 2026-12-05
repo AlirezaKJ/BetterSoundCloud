@@ -87,7 +87,7 @@
       "key": "backdrop",
       "kind": "choice",
       "label": "Behind the page",
-      "help": "MilkDrop’s light floating behind SoundCloud’s page while music plays: over the glass and your desktop with Glass on, over dark without it. The page stays on top and clickable, and dark while it shows.",
+      "help": "MilkDrop’s light floating behind SoundCloud’s page while music plays: over the glass and your desktop with Glass on, over dark without it. The page stays on top and clickable, and is dark while this is on.",
       "options": [
         {
           "value": "milkdrop",
@@ -146,7 +146,7 @@
       "key": "presetSet",
       "kind": "choice",
       "label": "MilkDrop plays",
-      "help": "Like a preset behind the page with Ctrl+Alt+L or the right-click menu. Liked only plays all of them until you like one.",
+      "help": "Like a preset behind the page with its key (Settings → Shortcuts) or the right-click menu. Liked only plays all of them until you like one.",
       "options": [
         {
           "value": "all",

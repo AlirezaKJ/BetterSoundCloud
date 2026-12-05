@@ -222,7 +222,6 @@ function fromHsl(h: number, s: number, l: number): Rgb {
   return { r: hue(h + 1 / 3) * 255, g: hue(h) * 255, b: hue(h - 1 / 3) * 255 }
 }
 
-/** Whole seconds as a clock, the way SoundCloud writes it: `3:07`, or `1:02:30` past an hour. */
 /** What the showcase's controls can ask for: playback, or BetterSoundCloud's own volume. */
 export const SHOWCASE_PLAYBACK = ['playPause', 'next', 'previous'] as const
 export type ShowcasePlayback = (typeof SHOWCASE_PLAYBACK)[number]
@@ -249,6 +248,7 @@ export function volumeLabel(volume: ShowcaseVolumeLevel): string {
   return volume.muted ? 'Muted' : `${Math.round(Math.min(1, Math.max(0, volume.level)) * 100)}%`
 }
 
+/** Whole seconds as a clock, the way SoundCloud writes it: `3:07`, or `1:02:30` past an hour. */
 export function formatClock(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))
   const h = Math.floor(total / 3600)

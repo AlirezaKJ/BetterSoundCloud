@@ -21,7 +21,7 @@ Each version's entry is also its release notes on GitHub.
   The page stays on top and clickable. **Behind the page, how strongly** makes it softer or
   stronger; **Ctrl+Alt+↓ / ↑**, or right-clicking the page, steps through the presets and shows
   each one's name. By @Jeter361 in [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
-- **Liked presets**: Ctrl+Alt+L, or right-clicking the page, likes the preset behind the page, and
+- **Liked presets**: Ctrl+Shift+L, or right-clicking the page, likes the preset behind the page, and
   **MilkDrop plays → Liked only** (Settings → Plugins → Visualizer) plays just those, wherever
   MilkDrop shows. By @Jeter361 in [#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131).
 - **472 MilkDrop presets** wherever MilkDrop shows, up from 29. By @Jeter361 in

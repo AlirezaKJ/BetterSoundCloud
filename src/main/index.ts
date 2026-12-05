@@ -1472,7 +1472,8 @@ function currentThemePictures(): Record<string, string> {
  * The page is wearing its theme: in a moment, take a picture of the whole window if it has none
  * of this CSS yet.
  * Only while the page itself is on screen as the theme draws it: not on glass (the picture would
- * show the glass, not the theme), not behind a page status, not in a hidden window.
+ * show the glass, not the theme), not while the Visualizer is behind the page, which makes it
+ * see-through and dark in the same way, not behind a page status, not in a hidden window.
  */
 function notePagePicture(): void {
   const current = shell
@@ -1497,6 +1498,7 @@ function notePagePicture(): void {
       shell === current &&
       selectedTheme() === id &&
       !current.glass &&
+      !current.visualBackdrop &&
       !(current.pageStatus && hidesPage(current.pageStatus)) &&
       current.window.isVisible() &&
       !current.window.isMinimized() &&

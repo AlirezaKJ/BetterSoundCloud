@@ -139,8 +139,8 @@ export type Shell = {
   /**
    * The Visualizer behind SoundCloud's page (§22, "Behind the page"): MilkDrop's light, its black
    * taken out, under the page that Glass makes see-through. The bottom view of the window, so the
-   * page above it takes every click. Exists while the plugin chose it and glass is really under
-   * the window (`syncVisualBackdrop`); drawn while a track is loaded and nothing covers the page.
+   * page above it takes every click. Exists while the plugin chose it, glass or not
+   * (`syncVisualBackdrop`); drawn while a track is loaded and nothing covers the page.
    */
   visualBackdrop: WebContentsView | null
   /** Whether the plugin chose a look behind the page, glass or not. */
@@ -929,7 +929,8 @@ export function sendFrameCss(shell: Shell): void {
   const { webContents } = shell.content
   if (webContents.isDestroyed()) return
   const selected = shell.theme === NO_THEME ? null : findTheme(shell.theme)
-  const mode = pageMode(shell.glass, selected?.mode ?? null)
+  // The frame's palette follows the page's: dark whenever the page is see-through.
+  const mode = pageMode(seeThrough(shell), selected?.mode ?? null)
   const css = buildFrameCss({
     palette: mode ? soundCloudPaletteCss(mode) : '',
     theme: selected ? contentCssOf(selected.sections) : '',
@@ -1493,15 +1494,15 @@ export function stepBackdropPreset(shell: Shell, by: 1 | -1): boolean {
   return true
 }
 
-/**
- * Like the preset showing behind the page, or unlike it: from its shortcut or the right-click menu.
- * Only while it is drawn and has shown one; false otherwise, so the key goes on to its view.
- */
 /** Whether the preset showing behind the page is liked, for the menu's words. */
 export function backdropPresetLiked(shell: Shell): boolean {
   return shell.visualBackdropPreset !== '' && getLikes().includes(shell.visualBackdropPreset)
 }
 
+/**
+ * Like the preset showing behind the page, or unlike it: from its shortcut or the right-click menu.
+ * Only while it is drawn and has shown one; false otherwise, so the key goes on to its view.
+ */
 export function likeBackdropPreset(shell: Shell): boolean {
   if (!shell.visualBackdropDrawn || !shell.visualBackdropPreset) return false
   toggleLikedPreset(shell.visualBackdropPreset)

@@ -1486,7 +1486,7 @@ The listener likes MilkDrop presets, and "MilkDrop plays" (`presetSet`, the plug
 presets / Liked only) plays only those, wherever MilkDrop shows. With nothing liked yet, Liked
 only plays every one (`presetOrderFor`), so it never goes dark.
 
-- **Liked from behind the page**: Ctrl+Alt+L (`shortcuts.backdropLikePreset`) or "Like / Unlike
+- **Liked from behind the page**: Ctrl+Shift+L (never Ctrl+Alt and a letter: that is AltGr on Windows, which types one on many keyboards) (`shortcuts.backdropLikePreset`) or "Like / Unlike
   this background preset" in the right-click menu, through `likeBackdropPreset`. The backdrop tells
   main the preset it shows (`reportBackdropPreset`, checked by `readPresetName`), so main knows
   what to like without asking. The name pops up with a ♥ when a like changes.
