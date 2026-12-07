@@ -30,7 +30,13 @@ export type PlayerReading = {
   artworkStyle: string
   /** The visible clock text, e.g. `1:05`. */
   elapsed: string
+  /**
+   * The clock at the other end of the seek bar: the track's length, `3:33`, or the time left,
+   * `-2:28`, once the listener has clicked it. See `trackLength`.
+   */
   duration: string
+  /** The seek bar's `aria-valuemax`: the track's length in whole seconds, as text, e.g. `213`. */
+  seekBarMax: string
   playing: boolean
   liked: boolean
 }
@@ -70,14 +76,15 @@ export function readNowPlaying(input: unknown): NowPlaying | null {
 
   const title = cleanText(raw['title'], MAX_TITLE) || cleanText(raw['artworkLabel'], MAX_TITLE)
   if (!title) return null
+  const elapsed = clockToSeconds(raw['elapsed'])
 
   return {
     title,
     artist: cleanText(raw['artist'], MAX_ARTIST),
     url: trackLink(raw),
     artwork: artworkUrl(raw['artworkStyle']),
-    elapsed: clockToSeconds(raw['elapsed']),
-    duration: clockToSeconds(raw['duration']),
+    elapsed,
+    duration: trackLength(raw, elapsed),
     // `=== true`, not truthiness: the string "false" must not count as playing.
     playing: raw['playing'] === true,
     liked: raw['liked'] === true
@@ -203,6 +210,47 @@ export function clockToSeconds(value: unknown): number {
     seconds = seconds * 60 + Number(part)
   }
   return seconds <= MAX_SECONDS ? seconds : 0
+}
+
+/**
+ * The track's length in whole seconds, 0 if it cannot be read.
+ *
+ * The clock at the right of SoundCloud's seek bar is not always the length. A click on it turns
+ * it into the time left, `-2:28`, and SoundCloud keeps that choice with its volume, so it lasts
+ * across restarts (`showTimeRemaining`, read in its own code and in its storage, 2026-12-07).
+ * Read as a clock, that was a length of 0 for the whole track: the Last.fm plugin announced
+ * every track and scrobbled none, taking each for too short to count, and nothing said so (#132).
+ *
+ * So the length comes from the seek bar itself: its `aria-valuemax` is the length in seconds
+ * whichever of the two the clock shows (measured the same day: 205 beside `3:25`, and 205
+ * beside `-3:25`). The clock stands in when the seek bar says nothing: as the length, or as the
+ * time passed plus the time left.
+ */
+export function trackLength(raw: Record<string, unknown>, elapsed: number): number {
+  return wholeSeconds(raw['seekBarMax']) || lengthFromClock(raw['duration'], elapsed)
+}
+
+/** A plain count of seconds, `213`. Anything else, or an implausibly long time, is 0. */
+function wholeSeconds(value: unknown): number {
+  if (typeof value !== 'string') return 0
+  const text = value.trim()
+  if (!/^\d{1,6}$/.test(text)) return 0
+  const seconds = Number(text)
+  return seconds <= MAX_SECONDS ? seconds : 0
+}
+
+/**
+ * The length from SoundCloud's clock: `3:33` as it is, and `-2:28`, the time left, added to the
+ * time passed. A countdown that cannot be read is 0, never the time passed alone.
+ */
+function lengthFromClock(value: unknown, elapsed: number): number {
+  if (typeof value !== 'string') return 0
+  const text = value.trim()
+  if (!text.startsWith('-')) return clockToSeconds(text)
+
+  const left = clockToSeconds(text.slice(1))
+  const length = elapsed + left
+  return left > 0 && length <= MAX_SECONDS ? length : 0
 }
 
 function parseHttpsUrl(value: unknown): URL | null {

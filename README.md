@@ -196,6 +196,10 @@ scrolling has replaced, and the shuffle fix. The reasons are in the project's
   Email sign-in inside the app also works.
 - **Casting to a Chromecast does not work** in the app: the part of Chrome that casting needs is not
   part of the app.
+- **On 0.9.0, Last.fm stops saving plays while SoundCloud's play bar shows the time left**, a time
+  with a minus like `-2:31` at the right of the seek bar. Last.fm still shows "Scrobbling now",
+  but the play never arrives. Click that time so it shows the track's length again. Fixed in the
+  next version ([#132](https://github.com/AlirezaKJ/BetterSoundCloud/issues/132)).
 
 ## Troubleshooting
 

@@ -583,6 +583,15 @@ content.ts watchPlayer()  --CH.trackUpdate (PlayerReading)-->  index.ts fromSoun
   the title's link, else the artwork's, else the uploader's page joined to the rest of the
   title's (`trackLink`): SoundCloud once linked a track as `/undefined/<slug>` (2026-10-29),
   which `trackUrl` refuses rather than send the Discord card to a page that does not exist.
+- **`duration` is the seek bar's `aria-valuemax`, never the clock beside it alone**
+  (`trackLength`). A click on that clock turns it into the time left, `-3:25`, and SoundCloud
+  keeps the choice in its storage, with its volume (`showTimeRemaining`). Read as a clock, that
+  was a length of 0: for anyone in that mode the Last.fm plugin announced every track and
+  scrobbled none, the Discord card had no end time and lyrics were matched without a length
+  (#132; seen in the dev app 2026-12-07 as `0:00 / 0:00`, and `0:00 / 3:25` once fixed). The
+  clock stands in when the seek bar says nothing: as the length, or as the time passed plus the
+  time left. A consumer must still cope with 0: the Last.fm plugin scrobbles a track of unknown
+  length after four minutes heard.
 - It updates about once a second while a track plays (the clock ticks). Seeks show up as jumps in
   `elapsed`; there is no separate seek event.
 - It resets to `null` on a full page load (`did-navigate`), a renderer crash, and window close.

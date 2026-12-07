@@ -5,6 +5,7 @@ import {
   clockToSeconds,
   isSoundCloudUrl,
   readNowPlaying,
+  trackLength,
   trackLink,
   trackUrl
 } from './now-playing'
@@ -21,6 +22,7 @@ const READING: PlayerReading = {
   artworkStyle: 'url("https://i1.sndcdn.com/artworks-000000000001-abcdef-t50x50.jpg")',
   elapsed: '1:05',
   duration: '3:33',
+  seekBarMax: '213',
   playing: true,
   liked: false
 }
@@ -51,6 +53,7 @@ describe('readNowPlaying', () => {
       artworkStyle: '',
       elapsed: '',
       duration: '',
+      seekBarMax: '',
       playing: false,
       liked: false
     }
@@ -78,10 +81,59 @@ describe('readNowPlaying', () => {
 
   it('keeps the track when one field is unreadable, and leaves that field empty', () => {
     // A stale selector should cost one field, not the whole track.
-    const track = readNowPlaying({ ...READING, artworkStyle: '', duration: undefined })
+    const track = readNowPlaying({
+      ...READING,
+      artworkStyle: '',
+      duration: undefined,
+      seekBarMax: undefined
+    })
     expect(track?.title).toBe('Flickermood')
     expect(track?.artwork).toBe('')
     expect(track?.duration).toBe(0)
+  })
+
+  it('reads the length while SoundCloud’s clock shows the time left', () => {
+    // A click on the length in SoundCloud's play bar turns it into a countdown, and SoundCloud
+    // keeps that choice. This is its bar 65 seconds into a 213-second track, in that mode. The
+    // length then read as 0, and the Last.fm plugin never scrobbled (#132).
+    const track = readNowPlaying({ ...READING, duration: '-2:28' })
+    expect(track?.elapsed).toBe(65)
+    expect(track?.duration).toBe(213)
+  })
+})
+
+describe('trackLength', () => {
+  it('takes the seek bar’s length, a whole number of seconds', () => {
+    expect(trackLength({ seekBarMax: '205', duration: '3:25' }, 0)).toBe(205)
+    expect(trackLength({ seekBarMax: ' 3723 ', duration: '' }, 0)).toBe(3723)
+    // Whatever the clock beside it says.
+    expect(trackLength({ seekBarMax: '205', duration: '-1:00' }, 145)).toBe(205)
+  })
+
+  it('falls back to the clock when the seek bar says nothing', () => {
+    expect(trackLength({ seekBarMax: '', duration: '3:33' }, 65)).toBe(213)
+    expect(trackLength({ duration: '3:33' }, 65)).toBe(213)
+    // A countdown is the time left: the time passed is the rest of the track.
+    expect(trackLength({ seekBarMax: '', duration: '-2:28' }, 65)).toBe(213)
+    expect(trackLength({ seekBarMax: '', duration: '-1:00:00' }, 123)).toBe(3723)
+  })
+
+  it('reads a seek bar that is not a plain number of seconds as nothing', () => {
+    for (const junk of ['NaN', '-5', '3.5', '1e3', '0x10', '99999999', 205, null, undefined]) {
+      expect(trackLength({ seekBarMax: junk, duration: '' }, 65)).toBe(0)
+      expect(trackLength({ seekBarMax: junk, duration: '3:33' }, 65)).toBe(213)
+    }
+  })
+
+  it('reads a clock it cannot make sense of as 0, never as the time passed', () => {
+    for (const junk of ['', '-', '-left', '--2:28', '-0:00', '-2:28 left', undefined, 213]) {
+      expect(trackLength({ seekBarMax: '', duration: junk }, 65)).toBe(0)
+    }
+  })
+
+  it('refuses a length longer than any real upload', () => {
+    expect(trackLength({ seekBarMax: '36001', duration: '' }, 0)).toBe(0)
+    expect(trackLength({ seekBarMax: '', duration: '-9:59:59' }, 100)).toBe(0)
   })
 })
 

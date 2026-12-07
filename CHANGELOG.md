@@ -15,6 +15,13 @@ Each version's entry is also its release notes on GitHub.
   accepting a saved sign-in and its own sign-out couldn't remove it, the page signed itself out
   every few seconds. The app now clears that sign-in itself and opens SoundCloud signed out, ready
   to sign in again. By @Jeter361 in [#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129).
+- **Fixed: Last.fm showing "Scrobbling now" but never saving the track**
+  ([#132](https://github.com/AlirezaKJ/BetterSoundCloud/issues/132)). It happened while
+  SoundCloud's play bar showed the time left instead of the track's length: a click on the time
+  at the right of the seek bar switches between the two, and SoundCloud remembers it. The app
+  then took every track for 0 seconds long, too short to scrobble. The Discord card lost its
+  progress bar the same way, and lyrics could be timed for another version of the song. On
+  0.9.0, clicking that time so it shows the length again brings them back.
 - **The visualizer behind the page** (Settings → Plugins → Visualizer → Behind the page):
   MilkDrop's patterns float behind SoundCloud's page while music plays, with their black taken
   out, so only the light shows: over the blurred desktop with Glass on, and over dark without it.
@@ -32,7 +39,9 @@ Each version's entry is also its release notes on GitHub.
 To @Jeter361, whose pull requests brought cookies.txt files to the browser sign-in import
 ([#130](https://github.com/AlirezaKJ/BetterSoundCloud/pull/130)), ended the endless sign-out
 reload ([#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129)) and put the visualizer
-behind the page ([#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131)).
+behind the page ([#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131)); and to
+@nosoulvalentine, whose report of Last.fm no longer saving plays
+([#132](https://github.com/AlirezaKJ/BetterSoundCloud/issues/132)) led to its cause.
 
 ## 0.9.0 (2026-11-16)
 

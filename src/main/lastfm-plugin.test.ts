@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { runPlugin } from './plugin-sandbox'
 import type { Bridge } from './plugin-sandbox'
+import { readNowPlaying } from '@shared/now-playing'
 import type { NowPlaying } from '@shared/now-playing'
 import type { PluginStatus } from '@shared/plugin-api'
 
@@ -268,6 +269,61 @@ describe('the Last.fm plugin', () => {
     const running = await start(lastfm)
     await listen(running, { ...TRACK, duration: 25 }, 0, 25)
     expect(lastfm.calls('track.scrobble')).toHaveLength(0)
+  })
+
+  it('scrobbles while SoundCloud’s clock shows the time left instead of the length (#132)', async () => {
+    const lastfm = fakeLastFm()
+    lastfm.secrets.set('session', 'sk')
+    const running = await start(lastfm)
+
+    // SoundCloud's play bar as it is drawn once the listener has clicked the track's length:
+    // the clock beside the seek bar counts down, `-3:20` at the start of a 200-second track.
+    // Read through the same `readNowPlaying` as in the app, one reading a second.
+    const clock = (seconds: number) =>
+      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+    for (let elapsed = 0; elapsed <= 100; elapsed++) {
+      running.nowPlaying(
+        readNowPlaying({
+          title: 'Birahe',
+          artworkLabel: 'Birahe',
+          artist: 'Ali Sorena',
+          href: 'https://soundcloud.com/first-programmer/birahe',
+          artworkHref: 'https://soundcloud.com/first-programmer/birahe',
+          uploaderHref: 'https://soundcloud.com/first-programmer',
+          artworkStyle: '',
+          elapsed: clock(elapsed),
+          duration: `-${clock(200 - elapsed)}`,
+          seekBarMax: '200',
+          playing: true,
+          liked: false
+        })
+      )
+    }
+    await settle()
+
+    expect(lastfm.calls('track.updateNowPlaying')[0]?.params['duration']).toBe('200')
+    expect(lastfm.calls('track.scrobble')[0]?.params).toMatchObject({
+      'artist[0]': 'Ali Sorena',
+      'track[0]': 'Birahe',
+      'duration[0]': '200'
+    })
+  })
+
+  it('scrobbles after four minutes when the track’s length could not be read', async () => {
+    const lastfm = fakeLastFm()
+    lastfm.secrets.set('session', 'sk')
+    const running = await start(lastfm)
+    const unknown = { ...TRACK, duration: 0 }
+
+    await listen(running, unknown, 0, 239)
+    expect(lastfm.calls('track.scrobble')).toHaveLength(0)
+
+    // Four minutes heard is enough for a track of any length, and proves it is over 30 seconds.
+    await listen(running, unknown, 240, 241)
+    const [scrobble] = lastfm.calls('track.scrobble')
+    expect(scrobble?.params).toMatchObject({ 'artist[0]': 'Ali Sorena', 'track[0]': 'Birahe' })
+    // No length is sent rather than a made-up one.
+    expect(scrobble?.params).not.toHaveProperty('duration[0]')
   })
 
   it('counts a loop of the same track as a second play', async () => {

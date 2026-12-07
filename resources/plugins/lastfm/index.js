@@ -12,7 +12,8 @@
  *   - Tells Last.fm "Scrobbling now" when a track starts, and scrobbles it once it has really
  *     been heard: longer than 30 seconds, and played for half its length or four minutes,
  *     whichever comes first (Last.fm's own rule). Seeking forward and pausing do not count as
- *     listening; a track that loops counts again.
+ *     listening; a track that loops counts again. A track whose length is not known counts
+ *     after four minutes.
  *   - Keeps scrobbles Last.fm could not take — offline, Last.fm down — and sends them later.
  *
  * WHAT IT DOES NOT DO: touch SoundCloud's page. Everything comes from `bsc.nowPlaying`, which
@@ -23,6 +24,12 @@
 /** @typedef {import('../../../src/shared/now-playing').NowPlaying} NowPlaying */
 /** @typedef {{ artist: string, track: string, timestamp: number, duration: number }} Scrobble */
 
+/**
+ * Since 2026-12-01 Last.fm answers with error 33, "Pro Required", unless the account that owns
+ * the API key pays for Pro. The methods a scrobbler needs are exempt, and they are the only ones
+ * used here: auth.getToken, auth.getSession, track.updateNowPlaying and track.scrobble. Anything
+ * more (loving a track, reading a profile) would not work with the built-in key.
+ */
 const API_ROOT = 'https://ws.audioscrobbler.com/2.0/'
 const AUTH_PAGE = 'https://www.last.fm/api/auth/'
 
@@ -158,8 +165,7 @@ function onNowPlaying(now) {
     void announce(current)
   }
 
-  const needed = Math.min(current.duration / 2, MAX_WAIT_SECONDS)
-  if (!current.scrobbled && current.duration > MIN_TRACK_SECONDS && current.heard >= needed) {
+  if (!current.scrobbled && heardEnough(current)) {
     current.scrobbled = true
     void scrobble({
       artist: current.artist,
@@ -168,6 +174,21 @@ function onNowPlaying(now) {
       duration: current.duration
     })
   }
+}
+
+/**
+ * Last.fm's rule for a play that counts: a track longer than 30 seconds, heard for half its
+ * length or for four minutes, whichever comes first.
+ *
+ * A track whose length could not be read (0) counts after four minutes: that is enough for a
+ * track of any length, and nothing heard that long is 30 seconds or less. Without it, a length
+ * the app could not read meant no scrobble, ever, and nothing to say why (#132).
+ * @param {{ duration: number, heard: number }} current
+ */
+function heardEnough(current) {
+  if (current.duration <= 0) return current.heard >= MAX_WAIT_SECONDS
+  if (current.duration <= MIN_TRACK_SECONDS) return false
+  return current.heard >= Math.min(current.duration / 2, MAX_WAIT_SECONDS)
 }
 
 /**

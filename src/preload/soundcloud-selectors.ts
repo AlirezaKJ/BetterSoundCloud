@@ -32,7 +32,17 @@ export const PLAYER_BAR = {
 
   /** The last span is the visible clock; the first is a longer version for screen readers. */
   elapsed: '.playbackTimeline__timePassed span:last-child',
+  /**
+   * The track's length, `3:25` — or, once the listener has clicked it, the time left, `-2:20`.
+   * SoundCloud keeps that choice, so never take this for the length by itself (#132).
+   */
   duration: '.playbackTimeline__duration span:last-child',
+  /**
+   * The seek bar between the two clocks. Its `aria-valuemax` is the track's length in whole
+   * seconds, whichever of the two the clock beside it shows (measured 2026-12-07: 205 beside
+   * `3:25`, and 205 beside `-3:25`).
+   */
+  seekBar: '.playbackTimeline__progressWrapper',
 
   likeButton: '.playbackSoundBadge__like',
   /** The class the like button carries once the track is liked. */

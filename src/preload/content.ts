@@ -225,6 +225,7 @@ function readPlayer(bar: Element): PlayerReading {
     artworkStyle: artwork?.style.backgroundImage ?? '',
     elapsed: text(PLAYER_BAR.elapsed),
     duration: text(PLAYER_BAR.duration),
+    seekBarMax: bar.querySelector(PLAYER_BAR.seekBar)?.getAttribute('aria-valuemax') ?? '',
     playing: hasClass(PLAYER_BAR.playButton, PLAYER_BAR.playingClass),
     liked: hasClass(PLAYER_BAR.likeButton, PLAYER_BAR.likedClass)
   }

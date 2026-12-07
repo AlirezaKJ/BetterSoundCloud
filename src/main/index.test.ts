@@ -328,6 +328,7 @@ describe('main window lifecycle', () => {
       artworkStyle: '',
       elapsed: '1:20',
       duration: '3:08',
+      seekBarMax: '188',
       playing: false,
       liked: false
     })
