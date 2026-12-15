@@ -108,7 +108,11 @@ async function download() {
  * @param {string} name
  */
 async function save(bsc, track, name) {
-  const info = record(await apiGet(bsc, `${API}/resolve`, { url: track.url }))
+  const found = await apiGet(bsc, `${API}/resolve`, { url: track.url })
+  if (found === null) {
+    throw new Error('SoundCloud can’t find this track. It may be private or removed.')
+  }
+  const info = record(found)
   if (info['kind'] !== 'track')
     throw new Error('SoundCloud doesn’t describe this page as a track.')
   if (info['policy'] === 'BLOCK') {
@@ -120,8 +124,8 @@ async function save(bsc, track, name) {
 
   const media = record(info['media'])
   const transcodings = Array.isArray(media['transcodings']) ? media['transcodings'] : []
-  const choice = pickTranscoding(transcodings)
-  if (!choice) {
+  const choices = transcodingChoices(transcodings)
+  if (choices.length === 0) {
     throw new Error(
       isProtected(transcodings)
         ? 'This track is protected by DRM (Widevine), so it can’t be saved.'
@@ -129,18 +133,31 @@ async function save(bsc, track, name) {
     )
   }
 
+  // SoundCloud still lists MP3 for many tracks whose MP3 stream it no longer serves (404), so a
+  // format it will not hand out is skipped for the next one.
   const authorization = info['track_authorization']
-  const stream = record(
-    await apiGet(
-      bsc,
-      choice.url,
-      typeof authorization === 'string' ? { track_authorization: authorization } : {}
-    )
+  const params = typeof authorization === 'string' ? { track_authorization: authorization } : {}
+  for (const choice of choices) {
+    const stream = await apiGet(bsc, choice.url, params)
+    if (stream === null) continue
+    const streamUrl = record(stream)['url']
+    if (typeof streamUrl !== 'string') {
+      throw new Error('SoundCloud gave no address for the audio.')
+    }
+    return saveStream(bsc, name, choice, streamUrl)
+  }
+  throw new Error(
+    'SoundCloud answered 404 for every format of this track the Downloader can save.'
   )
-  const streamUrl = stream['url']
-  if (typeof streamUrl !== 'string')
-    throw new Error('SoundCloud gave no address for the audio.')
+}
 
+/**
+ * @param {PluginApi} bsc
+ * @param {string} name
+ * @param {Choice} choice
+ * @param {string} streamUrl
+ */
+async function saveStream(bsc, name, choice, streamUrl) {
   let urls = [streamUrl]
   if (choice.protocol === 'hls') {
     const response = await bsc.fetch(streamUrl)
@@ -152,12 +169,12 @@ async function save(bsc, track, name) {
 }
 
 /**
- * The transcoding to save: MP3 over HLS first (what people expect of a download), then AAC
- * over HLS, then progressive MP3. Never a preview (`snipped`), never an encrypted one.
+ * The transcodings we can save, best first: MP3 over HLS (what people expect of a download),
+ * then AAC over HLS, then progressive MP3. Never a preview (`snipped`), never an encrypted one.
  * @param {unknown[]} list
- * @returns {Choice | null}
+ * @returns {Choice[]}
  */
-function pickTranscoding(list) {
+function transcodingChoices(list) {
   /** @type {Choice[]} */
   const found = []
   for (const item of list) {
@@ -176,7 +193,7 @@ function pickTranscoding(list) {
   }
   /** @param {Choice} c */
   const rank = (c) => (c.extension === 'mp3' ? 0 : 1) + (c.protocol === 'hls' ? 0 : 2)
-  return found.sort((a, b) => rank(a) - rank(b))[0] ?? null
+  return found.sort((a, b) => rank(a) - rank(b))
 }
 
 /** @param {unknown[]} list */
@@ -214,8 +231,9 @@ function playlistParts(text, base) {
 }
 
 /**
- * A GET to SoundCloud's API with our client id, read as JSON. A 401 or 403 with an id we read
- * earlier means SoundCloud has moved on to a new one: read it again and try once more.
+ * A GET to SoundCloud's API with our client id, read as JSON, or null for a 404. A 401 or 403
+ * with an id we read earlier means SoundCloud has moved on to a new one: read it again and try
+ * once more.
  * @param {PluginApi} bsc
  * @param {string} address
  * @param {Record<string, string>} params
@@ -234,10 +252,8 @@ async function apiGet(bsc, address, params) {
       clientId = ''
       continue
     }
-    if (response.status === 404) {
-      throw new Error('SoundCloud can’t find this track. It may be private or removed.')
-    }
-    throw new Error(`SoundCloud answered ${response.status}.`)
+    if (response.status === 404) return null
+    throw new Error(`SoundCloud answered ${response.status} to ${url.pathname}.`)
   }
   throw new Error('SoundCloud refused the Downloader’s requests.')
 }

@@ -63,6 +63,8 @@ function fakeSoundCloud(track: Record<string, unknown>) {
     saved: [] as { name: string; extension: string; urls: string[] }[],
     shown: [] as string[],
     saveFails: '',
+    /** SoundCloud lists MP3 but answers 404 for its stream, as it does for many tracks. */
+    mp3Gone: false,
     statuses: [] as (PluginStatus | null)[],
     actions: [] as { id: string; disabled: boolean | undefined }[][]
   }
@@ -89,7 +91,9 @@ function fakeSoundCloud(track: Record<string, unknown>) {
       }
       if (url.searchParams.get('track_authorization') !== 'auth')
         return { status: 403, body: '' }
-      if (url.href.startsWith(MP3.url)) return json({ url: MP3_PLAYLIST })
+      if (url.href.startsWith(MP3.url)) {
+        return sc.mp3Gone ? { status: 404, body: '' } : json({ url: MP3_PLAYLIST })
+      }
       if (url.href.startsWith(AAC.url)) return json({ url: AAC_PLAYLIST })
     }
     if (url.href === MP3_PLAYLIST || url.href === AAC_PLAYLIST) {
@@ -201,6 +205,19 @@ describe('the Downloader plugin', () => {
         'https://playback.media-streaming.soundcloud.cloud/x/aac/seg/2.m4s'
       ]
     })
+  })
+
+  it('saves AAC when SoundCloud lists MP3 but will not serve it', async () => {
+    const { sc, download } = await start(track([MP3, AAC]))
+    sc.mp3Gone = true
+    expect((await download())?.lead).toBe('Saved')
+    expect(sc.saved[0]).toMatchObject({ extension: 'm4a' })
+
+    const onlyMp3 = await start(track([MP3]))
+    onlyMp3.sc.mp3Gone = true
+    expect((await onlyMp3.download())?.problem).toBe(
+      'SoundCloud answered 404 for every format of this track the Downloader can save.'
+    )
   })
 
   it('says a DRM-protected track cannot be saved, and saves nothing', async () => {
