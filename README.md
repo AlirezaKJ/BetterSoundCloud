@@ -106,6 +106,8 @@ also installed Node.js for you (in `~/.nvm`), remove it only if nothing else of 
   **Pitch** ([#124](https://github.com/AlirezaKJ/BetterSoundCloud/issues/124)) and **a
   visualizer**, with 472 of MilkDrop's presets, which can also float behind SoundCloud's page:
   built-in plugins, off until you turn them on in Settings → Plugins.
+- **The track downloader is back**, as a built-in plugin: it saves the track you're playing to
+  your Downloads folder, as MP3 or AAC. Tracks protected by DRM can't be saved.
 - **Glass** on Windows 11: the window on a live blur of whatever is behind it. And the top bar can
   hide until you point at it.
 - **Import browser sign-in** (Settings → Advanced), for accounts that sign in with Google, Apple or
@@ -174,7 +176,6 @@ changes as soon as the file is saved.
 
 These were in 0.7.x and are planned, but are not in 0.9.0:
 
-- the track downloader
 - the CSS and JavaScript editor (a theme file covers CSS for now)
 - proxy settings
 - the Gruvbox theme

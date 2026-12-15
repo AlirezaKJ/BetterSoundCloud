@@ -1,0 +1,19 @@
+{
+  "id": "downloader",
+  "name": "Downloader",
+  "version": "1.0.0",
+  "author": "BetterSoundCloud",
+  "description": "Saves the track you’re playing to your Downloads folder, as MP3 where SoundCloud offers it and AAC (.m4a) otherwise. Tracks protected by DRM can’t be saved. Respect the artist’s rights and SoundCloud’s terms.",
+  "homepage": "https://github.com/AlirezaKJ/BetterSoundCloud",
+  "main": "index.js",
+  "permissions": [
+    "nowPlaying",
+    "downloads",
+    "network:soundcloud.com",
+    "network:a-v2.sndcdn.com",
+    "network:api-v2.soundcloud.com",
+    "network:cf-hls-media.sndcdn.com",
+    "network:cf-media.sndcdn.com",
+    "network:playback.media-streaming.soundcloud.cloud"
+  ]
+}

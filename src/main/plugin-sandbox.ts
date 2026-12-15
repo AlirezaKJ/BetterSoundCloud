@@ -253,6 +253,30 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
       },
       graphicEqualiser: (bands: number[], gains: number[]) =>
         graphicEqualiser(numbers(bands), numbers(gains)).map((f) => ({ ...f }))
+    }),
+
+    downloads: Object.freeze({
+      save: async (request: { name: string; extension: 'mp3' | 'm4a'; urls: string[] }) => {
+        requirePermission('downloads', 'bsc.downloads.save')
+        // Plain values out of the plugin's realm; main shapes them (readDownloadRequest) and
+        // checks every address's host against the plugin's `network:` permissions (callAllowed).
+        const urls = Array.isArray(request?.urls) ? Array.from(request.urls, String) : []
+        for (const url of urls) {
+          const host = httpsHost(url)
+          if (host === null) throw new Error(`bsc.downloads.save only fetches https: ${url}`)
+          requirePermission(`network:${host}`, `A download from ${host}`)
+        }
+        const answer = await bridge.call('downloads.save', [
+          { name: String(request?.name ?? ''), extension: request?.extension, urls }
+        ])
+        const file =
+          typeof answer === 'object' && answer !== null && 'file' in answer ? answer.file : ''
+        return { file: String(file) }
+      },
+      show: async (file: string) => {
+        requirePermission('downloads', 'bsc.downloads.show')
+        await bridge.call('downloads.show', [String(file)])
+      }
     })
   })
 

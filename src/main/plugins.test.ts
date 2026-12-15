@@ -41,12 +41,15 @@ const mocks = vi.hoisted(() => ({
   children: [] as FakeChild[],
   secrets: new Map<string, string>(),
   openInBrowser: vi.fn(),
-  openPath: vi.fn()
+  openPath: vi.fn(),
+  showItemInFolder: vi.fn(),
+  saveDownload: vi.fn()
 }))
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/unused' },
-  shell: { openPath: mocks.openPath },
+  net: { fetch: vi.fn() },
+  shell: { openPath: mocks.openPath, showItemInFolder: mocks.showItemInFolder },
   utilityProcess: {
     fork: vi.fn(() => {
       const child = new FakeChild()
@@ -62,6 +65,7 @@ vi.mock('./secrets', () => ({
   deleteSecret: (ns: string, key: string) => mocks.secrets.delete(`${ns}/${key}`)
 }))
 vi.mock('./session', () => ({ openInBrowser: mocks.openInBrowser }))
+vi.mock('./downloads', () => ({ saveDownload: mocks.saveDownload }))
 vi.mock('./visualizer', () => ({
   setVisualizer: mocks.setVisualizer,
   clearVisualizer: mocks.clearVisualizer,
@@ -468,6 +472,36 @@ describe('shaping the sound', () => {
       ok: false
     })
     expect(mocks.setVisualizer).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves a download into the Downloads folder, and shows only what the plugin saved', async () => {
+    writePlugin(join(root, 'bundled', 'saver'), {
+      id: 'saver',
+      name: 'Saver',
+      version: '1.0.0',
+      permissions: ['downloads', 'network:cdn.example']
+    })
+    const service = await load()
+    service.setPluginEnabled('saver', true)
+    host().emit('message', { type: 'started' })
+    mocks.saveDownload.mockResolvedValue('a.mp3')
+    const request = { name: 'a', extension: 'mp3', urls: ['https://cdn.example/1'] }
+
+    expect(await call('downloads.save', [request], 1)).toMatchObject({
+      ok: true,
+      value: { file: 'a.mp3' }
+    })
+    expect(mocks.saveDownload).toHaveBeenCalledWith('/unused', request, expect.any(Function))
+    expect(await call('downloads.save', [{ ...request, extension: 'exe' }], 2)).toMatchObject({
+      ok: false
+    })
+    expect(await call('downloads.show', ['../a.mp3'], 3)).toMatchObject({ ok: true })
+    expect(mocks.showItemInFolder).toHaveBeenCalledWith(join('/unused', 'a.mp3'))
+    expect(await call('downloads.show', ['secret.txt'], 4)).toMatchObject({
+      ok: false,
+      error: 'bsc.downloads.show shows only a file this plugin saved'
+    })
+    expect(mocks.showItemInFolder).toHaveBeenCalledTimes(1)
   })
 
   it('takes a plugin’s filters and visualizer away when it is turned off, and when it crashes', async () => {

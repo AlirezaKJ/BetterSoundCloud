@@ -1,0 +1,265 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, it, expect, vi } from 'vitest'
+import { runPlugin } from './plugin-sandbox'
+import type { Bridge } from './plugin-sandbox'
+import type { NowPlaying } from '@shared/now-playing'
+import type { PluginStatus } from '@shared/plugin-api'
+
+/*
+ * The bundled Downloader — the real file in resources/plugins/downloader — run through the real
+ * sandbox against a fake SoundCloud. What it pins: which format it saves, the parts it hands to
+ * main and their order, and that every refusal (DRM, previews) reaches the status line.
+ * Fetching and writing the file is main's, tested in downloads.test.ts.
+ */
+
+const DIR = join(import.meta.dirname, '../../resources/plugins/downloader')
+const CODE = readFileSync(join(DIR, 'index.js'), 'utf8')
+const MANIFEST = JSON.parse(readFileSync(join(DIR, 'plugin.json'), 'utf8')) as {
+  permissions: string[]
+}
+
+const TRACK: NowPlaying = {
+  title: 'Flickermood',
+  artist: 'Forss',
+  url: 'https://soundcloud.com/forss/flickermood',
+  artwork: '',
+  elapsed: 3,
+  duration: 213,
+  playing: true,
+  liked: false
+}
+
+const MP3 = {
+  url: 'https://api-v2.soundcloud.com/media/soundcloud:tracks:1/a/stream/hls',
+  snipped: false,
+  format: { protocol: 'hls', mime_type: 'audio/mpeg' }
+}
+const AAC = {
+  url: 'https://api-v2.soundcloud.com/media/soundcloud:tracks:1/b/stream/hls',
+  snipped: false,
+  format: { protocol: 'hls', mime_type: 'audio/mp4; codecs="mp4a.40.2"' }
+}
+const ENCRYPTED = {
+  url: 'https://api-v2.soundcloud.com/media/soundcloud:tracks:1/c/stream/hls',
+  snipped: false,
+  format: { protocol: 'ctr-encrypted-hls', mime_type: 'audio/mp4; codecs="mp4a.40.2"' }
+}
+
+const MP3_PLAYLIST = 'https://cf-hls-media.sndcdn.com/playlist/x/a.m3u8'
+const AAC_PLAYLIST = 'https://playback.media-streaming.soundcloud.cloud/x/aac/playlist.m3u8'
+
+function fakeSoundCloud(track: Record<string, unknown>) {
+  const sc = {
+    /** The id SoundCloud's scripts carry now, and the ones its API accepts. */
+    clientId: 'a'.repeat(32),
+    accepted: new Set(['a'.repeat(32)]),
+    track,
+    playlist: (url: string): string =>
+      url === AAC_PLAYLIST
+        ? '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:10,\nseg/1.m4s\n#EXTINF:10,\nseg/2.m4s\n#EXT-X-ENDLIST\n'
+        : '#EXTM3U\n#EXTINF:10,\n/media/0/1.mp3\n#EXTINF:10,\n/media/1/2.mp3\n#EXT-X-ENDLIST\n',
+    fetched: [] as string[],
+    saved: [] as { name: string; extension: string; urls: string[] }[],
+    shown: [] as string[],
+    saveFails: '',
+    statuses: [] as (PluginStatus | null)[],
+    actions: [] as { id: string; disabled: boolean | undefined }[][]
+  }
+
+  const answer = (url: URL): { status: number; body: string } => {
+    const json = (value: unknown) => ({ status: 200, body: JSON.stringify(value) })
+    if (url.href === 'https://soundcloud.com/') {
+      return {
+        status: 200,
+        body: '<script crossorigin src="https://a-v2.sndcdn.com/assets/0-a.js"></script><script crossorigin src="https://a-v2.sndcdn.com/assets/1-b.js"></script>'
+      }
+    }
+    if (url.href === 'https://a-v2.sndcdn.com/assets/1-b.js') {
+      return { status: 200, body: `x={client_id:"${sc.clientId}",env:"production"}` }
+    }
+    if (url.host === 'a-v2.sndcdn.com') return { status: 200, body: 'nothing here' }
+    if (url.host === 'api-v2.soundcloud.com') {
+      if (!sc.accepted.has(url.searchParams.get('client_id') ?? ''))
+        return { status: 401, body: '' }
+      if (url.pathname === '/resolve') {
+        return url.searchParams.get('url') === TRACK.url
+          ? json(sc.track)
+          : { status: 404, body: '' }
+      }
+      if (url.searchParams.get('track_authorization') !== 'auth')
+        return { status: 403, body: '' }
+      if (url.href.startsWith(MP3.url)) return json({ url: MP3_PLAYLIST })
+      if (url.href.startsWith(AAC.url)) return json({ url: AAC_PLAYLIST })
+    }
+    if (url.href === MP3_PLAYLIST || url.href === AAC_PLAYLIST) {
+      return { status: 200, body: sc.playlist(url.href) }
+    }
+    return { status: 404, body: '' }
+  }
+
+  const bridge: Bridge = {
+    call: (method, args) => {
+      switch (method) {
+        case 'nowPlaying.get':
+          return Promise.resolve(TRACK)
+        case 'downloads.save': {
+          const request = args[0] as { name: string; extension: string; urls: string[] }
+          if (sc.saveFails) return Promise.reject(new Error(sc.saveFails))
+          sc.saved.push(request)
+          return Promise.resolve({ file: `${request.name}.${request.extension}` })
+        }
+        case 'downloads.show':
+          sc.shown.push(String(args[0]))
+          return Promise.resolve(null)
+        default:
+          return Promise.resolve(null)
+      }
+    },
+    status: (status) => sc.statuses.push(status),
+    actions: (list) => sc.actions.push(list.map(({ id, disabled }) => ({ id, disabled }))),
+    log: () => undefined,
+    fetch: (url) => {
+      sc.fetched.push(url)
+      return Promise.resolve(answer(new URL(url)))
+    }
+  }
+  return { sc, bridge }
+}
+
+const track = (transcodings: unknown[], extra: Record<string, unknown> = {}) => ({
+  kind: 'track',
+  title: 'Flickermood',
+  policy: 'ALLOW',
+  track_authorization: 'auth',
+  media: { transcodings },
+  ...extra
+})
+
+async function start(trackJson: Record<string, unknown>) {
+  const { sc, bridge } = fakeSoundCloud(trackJson)
+  const plugin = await runPlugin(
+    {
+      id: 'downloader',
+      version: '1.0.0',
+      code: CODE,
+      filename: 'index.js',
+      permissions: MANIFEST.permissions,
+      settings: {}
+    },
+    bridge
+  )
+  /** Press "Download this track" and wait for the line to say how it went. */
+  const download = async () => {
+    const before = sc.statuses.length
+    plugin.action('download')
+    await vi.waitFor(() => {
+      const lead = sc.statuses.slice(before).at(-1)?.lead
+      expect(['Saved', 'Not saved']).toContain(lead)
+    })
+    return sc.statuses.at(-1)
+  }
+  return { sc, plugin, download }
+}
+
+describe('the Downloader plugin', () => {
+  it('saves MP3 when SoundCloud offers it, every part in order, and can show the file', async () => {
+    const { sc, plugin, download } = await start(track([AAC, MP3]))
+    expect(sc.actions.at(-1)).toEqual([{ id: 'download', disabled: false }])
+
+    expect(await download()).toEqual({
+      lead: 'Saved',
+      detail: '“Forss - Flickermood.mp3” is in your Downloads folder.'
+    })
+    expect(sc.saved).toEqual([
+      {
+        name: 'Forss - Flickermood',
+        extension: 'mp3',
+        urls: [
+          'https://cf-hls-media.sndcdn.com/media/0/1.mp3',
+          'https://cf-hls-media.sndcdn.com/media/1/2.mp3'
+        ]
+      }
+    ])
+    expect(sc.actions.at(-1)).toEqual([
+      { id: 'download', disabled: false },
+      { id: 'show', disabled: undefined }
+    ])
+    plugin.action('show')
+    await vi.waitFor(() => expect(sc.shown).toEqual(['Forss - Flickermood.mp3']))
+  })
+
+  it('saves AAC as .m4a, its init section first, when there is no MP3', async () => {
+    const { sc, download } = await start(track([AAC]))
+    expect((await download())?.lead).toBe('Saved')
+    expect(sc.saved[0]).toEqual({
+      name: 'Forss - Flickermood',
+      extension: 'm4a',
+      urls: [
+        'https://playback.media-streaming.soundcloud.cloud/x/aac/init.mp4',
+        'https://playback.media-streaming.soundcloud.cloud/x/aac/seg/1.m4s',
+        'https://playback.media-streaming.soundcloud.cloud/x/aac/seg/2.m4s'
+      ]
+    })
+  })
+
+  it('says a DRM-protected track cannot be saved, and saves nothing', async () => {
+    const { sc, download } = await start(track([ENCRYPTED]))
+    expect(await download()).toMatchObject({
+      lead: 'Not saved',
+      problem: 'This track is protected by DRM (Widevine), so it can’t be saved.'
+    })
+    expect(sc.saved).toEqual([])
+  })
+
+  it('refuses a playlist whose parts are encrypted', async () => {
+    const { sc, download } = await start(track([MP3]))
+    sc.playlist = () =>
+      '#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://x"\n#EXTINF:10,\n/media/0/1.mp3\n'
+    expect((await download())?.problem).toContain('DRM')
+    expect(sc.saved).toEqual([])
+  })
+
+  it('says when SoundCloud plays only a preview, or nothing, in this country', async () => {
+    const preview = await start(track([{ ...MP3, snipped: true }], { policy: 'SNIP' }))
+    expect((await preview.download())?.problem).toBe(
+      'SoundCloud only plays you a 30-second preview of this track (Go+).'
+    )
+    const blocked = await start(track([MP3], { policy: 'BLOCK' }))
+    expect((await blocked.download())?.problem).toBe(
+      'SoundCloud doesn’t play this track in your country.'
+    )
+    expect([...preview.sc.saved, ...blocked.sc.saved]).toEqual([])
+  })
+
+  it('reads a new client id when SoundCloud stops accepting the old one', async () => {
+    const { sc, download } = await start(track([MP3]))
+    expect((await download())?.lead).toBe('Saved')
+    const homePageReads = sc.fetched.filter((u) => u === 'https://soundcloud.com/').length
+
+    sc.clientId = 'b'.repeat(32)
+    sc.accepted = new Set([sc.clientId])
+    expect((await download())?.lead).toBe('Saved')
+    expect(sc.fetched.filter((u) => u === 'https://soundcloud.com/')).toHaveLength(
+      homePageReads + 1
+    )
+  })
+
+  it('says why when main could not write the file', async () => {
+    const { sc, download } = await start(track([MP3]))
+    sc.saveFails = 'the server answered 403 for part 2 of 2'
+    expect(await download()).toMatchObject({
+      lead: 'Not saved',
+      problem: 'the server answered 403 for part 2 of 2'
+    })
+  })
+
+  it('asks only hosts its plugin.json lists', async () => {
+    const { sc, download } = await start(track([MP3]))
+    sc.playlist = () => '#EXTM3U\n#EXTINF:10,\nhttps://elsewhere.example/1.mp3\n'
+    expect((await download())?.problem).toBe(
+      'A download from elsewhere.example needs the "network:elsewhere.example" permission in plugin.json'
+    )
+    expect(sc.saved).toEqual([])
+  })
+})

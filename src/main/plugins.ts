@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import { app, shell, utilityProcess } from 'electron'
+import { basename, join } from 'node:path'
+import { app, net, shell, utilityProcess } from 'electron'
 import type { UtilityProcess } from 'electron'
 import {
   callAllowed,
@@ -21,6 +21,7 @@ import type {
 import type { PluginAction, PluginStatus } from '@shared/plugin-api'
 import { readAudioFilters, readAudioPitch } from '@shared/audio'
 import { readVisualizerConfig } from '@shared/visualizer'
+import { readDownloadRequest } from '@shared/downloads'
 import { getNowPlaying, onNowPlayingChange } from './now-playing'
 import {
   clearAudio,
@@ -33,6 +34,7 @@ import { clearVisualizer, milkdropPossible, reducedMotion, setVisualizer } from 
 import { deleteSecret, getSecret, setSecret } from './secrets'
 import { openInBrowser } from './session'
 import { readRecord, writeJson } from './json-file'
+import { saveDownload } from './downloads'
 import { isDev } from './env'
 
 /**
@@ -371,10 +373,15 @@ function handle(
 }
 
 /**
+ * The files each plugin saved during this run, by `<id>\0<path>`: `bsc.downloads.show` reveals
+ * only those, so a plugin cannot point the file manager at anything else in the folder.
+ */
+const savedFiles = new Set<string>()
+
+/**
  * Do what a plugin asked, if what it was given allows it. Async so that a refusal, thrown, comes
  * back to the plugin as a rejected promise like any other failure.
  */
-// eslint-disable-next-line @typescript-eslint/require-await -- see above
 async function answer(
   manifest: PluginManifest,
   method: PluginCall,
@@ -452,6 +459,27 @@ async function answer(
       setVisualizer(id, config)
       return { reducedMotion: reducedMotion(), milkdrop: milkdropPossible() }
     }
+    case 'downloads.save': {
+      const request = readDownloadRequest(args[0])
+      if (!request) {
+        throw new Error(
+          'bsc.downloads.save takes { name, extension: "mp3" | "m4a", urls: [https addresses] }'
+        )
+      }
+      const folder = app.getPath('downloads')
+      // `net.fetch`, the app's own network stack, so a system proxy applies as it does to bsc.fetch.
+      const file = await saveDownload(folder, request, (url, init) => net.fetch(url, init))
+      savedFiles.add(`${id}\0${join(folder, file)}`)
+      return { file }
+    }
+    case 'downloads.show': {
+      const path = join(app.getPath('downloads'), basename(key))
+      if (!savedFiles.has(`${id}\0${path}`)) {
+        throw new Error('bsc.downloads.show shows only a file this plugin saved')
+      }
+      shell.showItemInFolder(path)
+      return null
+    }
   }
 }
 
@@ -502,7 +530,7 @@ function fail(runtime: Runtime, problem: string): void {
  * missing from this list comes after them, alphabetically. Only the list: the audio engine
  * applies every plugin's filters in id order whatever this says.
  */
-const BUNDLED_ORDER = ['lastfm', 'equaliser', 'pitch', 'visualizer']
+const BUNDLED_ORDER = ['lastfm', 'equaliser', 'pitch', 'visualizer', 'downloader']
 
 function listedOrder(plugin: Found): number {
   const index = BUNDLED_ORDER.indexOf(plugin.folder)

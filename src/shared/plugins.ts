@@ -32,6 +32,11 @@ export type Permission =
    */
   | { kind: 'audio' }
   /**
+   * Saving files into the user's Downloads folder, from https addresses the plugin may also
+   * `fetch`. Main fetches and writes them; the plugin never touches the file system.
+   */
+  | { kind: 'downloads' }
+  /**
    * Running code inside SoundCloud's page. Not available yet: in-page code is frozen until a
    * clean sign-in baseline is recorded (docs/TODO.md, Milestone 1). A plugin asking for it is
    * shown, honestly, as one that cannot be turned on.
@@ -43,7 +48,13 @@ const HOSTNAME =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/
 
 export function parsePermission(raw: string): Permission | null {
-  if (raw === 'nowPlaying' || raw === 'secrets' || raw === 'audio' || raw === 'page') {
+  if (
+    raw === 'nowPlaying' ||
+    raw === 'secrets' ||
+    raw === 'audio' ||
+    raw === 'downloads' ||
+    raw === 'page'
+  ) {
     return { kind: raw }
   }
   const match = /^(network|browser):(.+)$/.exec(raw)
@@ -71,6 +82,8 @@ export function describePermission(permission: Permission): string {
       return `Open ${permission.host} in your browser`
     case 'audio':
       return 'Change how SoundCloud sounds'
+    case 'downloads':
+      return 'Save files to your Downloads folder'
     case 'page':
       return 'Run code inside SoundCloud’s page — not available to plugins yet'
   }
@@ -438,7 +451,9 @@ export const PLUGIN_CALLS = [
   'audio.set',
   'audio.setPitch',
   'audio.clear',
-  'audio.visualize'
+  'audio.visualize',
+  'downloads.save',
+  'downloads.show'
 ] as const
 export type PluginCall = (typeof PLUGIN_CALLS)[number]
 
@@ -530,6 +545,22 @@ export function callAllowed(method: PluginCall, args: unknown[], granted: string
     case 'audio.clear':
     case 'audio.visualize':
       return granted.includes('audio')
+    case 'downloads.show':
+      return granted.includes('downloads')
+    case 'downloads.save': {
+      // Every part must come from a host the plugin may fetch from, so `downloads` cannot be
+      // used to reach a host the user never approved.
+      const parts = isRecord(args[0]) ? args[0]['urls'] : null
+      return (
+        granted.includes('downloads') &&
+        Array.isArray(parts) &&
+        parts.length > 0 &&
+        parts.every((url) => {
+          const host = httpsHost(url)
+          return host !== null && granted.includes(`network:${host}`)
+        })
+      )
+    }
   }
 }
 

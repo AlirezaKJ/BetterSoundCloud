@@ -156,6 +156,24 @@ export type PluginApi = {
      */
     graphicEqualiser(bands: number[], gains: number[]): AudioFilter[]
   }
+
+  /**
+   * Save a file into the user's Downloads folder. Needs the `downloads` permission, and every
+   * address must be on a host the plugin lists as `network:<host>`.
+   */
+  readonly downloads: {
+    /**
+     * Fetch `urls` in order and write them one after another as one file, `name.extension`,
+     * made safe for every system (no `/ \ : * ? " < > |`, no device names) and numbered rather
+     * than overwrite a file already there. Resolves with the name it was saved under once the
+     * whole file is written; rejects, leaving nothing behind, if any part fails.
+     */
+    save(request: { name: string; extension: 'mp3' | 'm4a'; urls: string[] }): Promise<{
+      file: string
+    }>
+    /** Show a file this plugin saved during this run in the system's file manager. */
+    show(file: string): Promise<void>
+  }
 }
 
 /**
