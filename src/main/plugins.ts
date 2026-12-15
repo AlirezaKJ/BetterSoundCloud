@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { app, nativeImage, net, Notification, shell, utilityProcess } from 'electron'
+import { isAbsolute, join } from 'node:path'
+import { app, dialog, nativeImage, net, Notification, shell, utilityProcess } from 'electron'
 import type { UtilityProcess } from 'electron'
 import {
   callAllowed,
@@ -375,10 +375,22 @@ function handle(
 }
 
 /**
- * The files each plugin saved during this run, by `<id>\0<path>`: `bsc.downloads.show` reveals
+ * The files each plugin saved during this run, `<id>\0<file name>` to where it was saved:
+ * `bsc.downloads.show` reveals
  * only those, so a plugin cannot point the file manager at anything else in the folder.
  */
-const savedFiles = new Set<string>()
+const savedFiles = new Map<string, string>()
+
+/** The folders users chose for plugins' downloads, by plugin id. Main's, never a plugin's. */
+function downloadFoldersFile(): string {
+  return join(paths?.data ?? '', 'download-folders.json')
+}
+
+/** Where a plugin's downloads go: the folder the user chose for it, else Downloads. */
+function downloadFolder(id: string): string {
+  const chosen = readRecord(downloadFoldersFile())[id]
+  return typeof chosen === 'string' && isAbsolute(chosen) ? chosen : app.getPath('downloads')
+}
 
 /**
  * The player bar's Download button: the plugin offering it (`bsc.downloads.onRequest`), and
@@ -514,23 +526,35 @@ async function answer(
           'bsc.downloads.save takes { name, extension: "mp3" | "m4a", urls: [https addresses] }'
         )
       }
-      const folder = app.getPath('downloads')
+      const folder = downloadFolder(id)
       // `net.fetch`, the app's own network stack, so a system proxy applies as it does to bsc.fetch.
       const file = await saveDownload(folder, request, (url, init) => net.fetch(url, init))
       const path = join(folder, file)
-      savedFiles.add(`${id}\0${path}`)
-      notifyUser('Saved to Downloads', `${file}\nClick to show it in its folder.`, () =>
+      savedFiles.set(`${id}\0${file}`, path)
+      notifyUser('Saved', `${file}\nClick to show it in its folder.`, () =>
         shell.showItemInFolder(path)
       )
       return { file }
     }
     case 'downloads.show': {
-      const path = join(app.getPath('downloads'), basename(key))
-      if (!savedFiles.has(`${id}\0${path}`)) {
-        throw new Error('bsc.downloads.show shows only a file this plugin saved')
-      }
+      const path = savedFiles.get(`${id}\0${key}`)
+      if (!path) throw new Error('bsc.downloads.show shows only a file this plugin saved')
       shell.showItemInFolder(path)
       return null
+    }
+    case 'downloads.folder':
+      return downloadFolder(id)
+    case 'downloads.chooseFolder': {
+      // The user picks in the system's own dialog; no folder a plugin names is ever used.
+      const { canceled, filePaths } = await dialog.showOpenDialog({
+        title: 'Where should downloads go?',
+        defaultPath: downloadFolder(id),
+        properties: ['openDirectory', 'createDirectory']
+      })
+      const folder = filePaths[0]
+      if (canceled || !folder) return null
+      writeJson(downloadFoldersFile(), { ...readRecord(downloadFoldersFile()), [id]: folder })
+      return folder
     }
     case 'downloads.offer':
       if (args[0] === true) changeDownloadButton(id, downloadOffer === id && downloadBusy)

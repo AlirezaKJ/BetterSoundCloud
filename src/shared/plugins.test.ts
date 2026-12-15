@@ -206,6 +206,8 @@ describe('callAllowed', () => {
     expect(callAllowed('downloads.save', ['nope'], downloader)).toBe(false)
     expect(callAllowed('downloads.show', ['x.mp3'], downloader)).toBe(true)
     expect(callAllowed('downloads.show', ['x.mp3'], granted)).toBe(false)
+    expect(callAllowed('downloads.chooseFolder', [], downloader)).toBe(true)
+    expect(callAllowed('downloads.chooseFolder', [], granted)).toBe(false)
   })
 })
 

@@ -38,6 +38,8 @@ let current = null
 let busy = false
 /** The last file saved, for "Show in folder". */
 let lastFile = ''
+/** Where files go, as main says: the folder the user chose, else Downloads. */
+let folder = ''
 /** Read from SoundCloud's scripts once, and again when SoundCloud stops accepting it. */
 let clientId = ''
 
@@ -53,6 +55,7 @@ module.exports = {
     bsc.actions.onPress((id) => {
       // The status line already says how it went.
       if (id === 'download') download().catch(() => undefined)
+      if (id === 'folder') void changeFolder(bsc)
       if (id === 'show' && lastFile) {
         bsc.downloads.show(lastFile).catch((/** @type {unknown} */ error) => {
           bsc.warn('could not show the file:', error)
@@ -62,12 +65,27 @@ module.exports = {
     // The player bar's Download button: the app says "Saved", or this rejection's message.
     bsc.downloads.onRequest(() => download())
     current = await bsc.nowPlaying.get()
+    folder = await bsc.downloads.folder()
     bsc.status.set({
       lead: 'Ready',
-      detail:
-        'Play a track, then press “Download this track”. It goes to your Downloads folder.'
+      detail: `Press the download button in the play bar, or “Download this track” here. Files go to ${folder}.`
     })
     showActions()
+  }
+}
+
+/**
+ * The user picks another folder in the system's picker; main keeps it.
+ * @param {PluginApi} bsc
+ */
+async function changeFolder(bsc) {
+  try {
+    const chosen = await bsc.downloads.chooseFolder()
+    if (!chosen) return
+    folder = chosen
+    bsc.status.set({ lead: 'Folder changed', detail: `Files now go to ${folder}.` })
+  } catch (error) {
+    bsc.status.set({ lead: 'Folder not changed', problem: message(error) })
   }
 }
 
@@ -82,6 +100,7 @@ function showActions() {
     }
   ]
   if (lastFile) actions.push({ id: 'show', label: 'Show in folder' })
+  actions.push({ id: 'folder', label: 'Change folder…' })
   api.actions.set(actions)
 }
 
@@ -97,7 +116,7 @@ async function download() {
   try {
     const { file } = await save(api, track, name)
     lastFile = file
-    api.status.set({ lead: 'Saved', detail: `“${file}” is in your Downloads folder.` })
+    api.status.set({ lead: 'Saved', detail: `“${file}” is in ${folder}.` })
   } catch (error) {
     api.status.set({ lead: 'Not saved', detail: `“${name}”`, problem: message(error) })
     api.warn('download failed:', error)

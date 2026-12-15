@@ -455,7 +455,9 @@ export const PLUGIN_CALLS = [
   'downloads.save',
   'downloads.show',
   'downloads.offer',
-  'downloads.done'
+  'downloads.done',
+  'downloads.folder',
+  'downloads.chooseFolder'
 ] as const
 export type PluginCall = (typeof PLUGIN_CALLS)[number]
 
@@ -550,6 +552,8 @@ export function callAllowed(method: PluginCall, args: unknown[], granted: string
     case 'downloads.show':
     case 'downloads.offer':
     case 'downloads.done':
+    case 'downloads.folder':
+    case 'downloads.chooseFolder':
       return granted.includes('downloads')
     case 'downloads.save': {
       // Every part must come from a host the plugin may fetch from, so `downloads` cannot be

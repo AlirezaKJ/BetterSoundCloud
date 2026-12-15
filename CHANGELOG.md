@@ -7,7 +7,8 @@ Each version's entry is also its release notes on GitHub.
 - **The track downloader is back** (Settings → Plugins → Downloader). Turned on, it puts a
   download button beside the lyrics button in the play bar, which saves what's playing to your
   Downloads folder, as MP3 where SoundCloud offers it and AAC (`.m4a`) otherwise; a notification
-  says it's saved, and clicking it shows the file. Unlike 0.7.x's, a title with `/`, `:` or
+  says it's saved, and clicking it shows the file. **Change folder…** under the plugin picks
+  another folder to save to. Unlike 0.7.x's, a title with `/`, `:` or
   `?` in it saves fine, a failed download says why instead of staying on "Started downloading",
   and "Saved" means the whole file is written. Tracks protected by DRM and 30-second previews
   can't be saved, and it says so. By @ApOTaG.

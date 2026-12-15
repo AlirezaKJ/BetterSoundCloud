@@ -967,7 +967,9 @@ Rules that hold this together:
   address's host is one of the plugin's `network:` hosts, and main fetches them with `net.fetch`
   into the system's Downloads folder (`main/downloads.ts`): a safe name, never overwriting, nothing
   left behind on failure. `bsc.downloads.show` reveals only files that plugin saved this run.
-  `bsc.downloads.onRequest` offers a Download button first among the player-bar buttons
+  Where files go is the user's: `bsc.downloads.chooseFolder` opens main's folder picker and main
+  keeps the answer in `<userData>/download-folders.json` (never the plugin's own storage, which
+  the plugin can write), else Downloads. `bsc.downloads.onRequest` offers a Download button first among the player-bar buttons
   (`setDownloadButton` in window.ts widens the reservation by 34px, like the Visualizer's); a
   press goes to that plugin, the button is busy until it answers (`downloads.done`), and main
   shows a system notification: "Saved to Downloads" (a click shows the file) or the plugin's

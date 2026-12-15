@@ -63,6 +63,8 @@ function fakeSoundCloud(track: Record<string, unknown>) {
     saved: [] as { name: string; extension: string; urls: string[] }[],
     shown: [] as string[],
     offered: [] as unknown[],
+    /** What the folder picker answers: a folder, or null for Cancel. */
+    chosenFolder: null as string | null,
     done: [] as unknown[],
     saveFails: '',
     /** SoundCloud lists MP3 but answers 404 for its stream, as it does for many tracks. */
@@ -118,6 +120,10 @@ function fakeSoundCloud(track: Record<string, unknown>) {
         case 'downloads.show':
           sc.shown.push(String(args[0]))
           return Promise.resolve(null)
+        case 'downloads.folder':
+          return Promise.resolve('C:\\Users\\me\\Downloads')
+        case 'downloads.chooseFolder':
+          return Promise.resolve(sc.chosenFolder)
         case 'downloads.offer':
           sc.offered.push(args[0])
           return Promise.resolve(null)
@@ -177,11 +183,14 @@ async function start(trackJson: Record<string, unknown>) {
 describe('the Downloader plugin', () => {
   it('saves MP3 when SoundCloud offers it, every part in order, and can show the file', async () => {
     const { sc, plugin, download } = await start(track([AAC, MP3]))
-    expect(sc.actions.at(-1)).toEqual([{ id: 'download', disabled: false }])
+    expect(sc.actions.at(-1)).toEqual([
+      { id: 'download', disabled: false },
+      { id: 'folder', disabled: undefined }
+    ])
 
     expect(await download()).toEqual({
       lead: 'Saved',
-      detail: '“Forss - Flickermood.mp3” is in your Downloads folder.'
+      detail: '“Forss - Flickermood.mp3” is in C:\\Users\\me\\Downloads.'
     })
     expect(sc.saved).toEqual([
       {
@@ -195,7 +204,8 @@ describe('the Downloader plugin', () => {
     ])
     expect(sc.actions.at(-1)).toEqual([
       { id: 'download', disabled: false },
-      { id: 'show', disabled: undefined }
+      { id: 'show', disabled: undefined },
+      { id: 'folder', disabled: undefined }
     ])
     plugin.action('show')
     await vi.waitFor(() => expect(sc.shown).toEqual(['Forss - Flickermood.mp3']))
@@ -230,6 +240,23 @@ describe('the Downloader plugin', () => {
         '',
         'This track is protected by DRM (Widevine), so it can’t be saved.'
       ])
+    )
+  })
+
+  it('changes the folder only when the user picks one', async () => {
+    const { sc, plugin } = await start(track([MP3]))
+    const before = sc.statuses.length
+    plugin.action('folder')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(sc.statuses.slice(before)).toEqual([]) // Cancel changes nothing
+
+    sc.chosenFolder = 'D:\\Music'
+    plugin.action('folder')
+    await vi.waitFor(() =>
+      expect(sc.statuses.at(-1)).toEqual({
+        lead: 'Folder changed',
+        detail: 'Files now go to D:\\Music.'
+      })
     )
   })
 

@@ -44,12 +44,14 @@ const mocks = vi.hoisted(() => ({
   openPath: vi.fn(),
   showItemInFolder: vi.fn(),
   saveDownload: vi.fn(),
+  showOpenDialog: vi.fn(),
   notifications: [] as { title: string; body: string; click: (() => void) | null }[]
 }))
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/unused' },
   net: { fetch: vi.fn() },
+  dialog: { showOpenDialog: mocks.showOpenDialog },
   nativeImage: { createFromPath: () => ({}) },
   Notification: class {
     static isSupported = () => true
@@ -509,7 +511,7 @@ describe('shaping the sound', () => {
     expect(await call('downloads.save', [{ ...request, extension: 'exe' }], 2)).toMatchObject({
       ok: false
     })
-    expect(await call('downloads.show', ['../a.mp3'], 3)).toMatchObject({ ok: true })
+    expect(await call('downloads.show', ['a.mp3'], 3)).toMatchObject({ ok: true })
     expect(mocks.showItemInFolder).toHaveBeenCalledWith(join('/unused', 'a.mp3'))
     expect(await call('downloads.show', ['secret.txt'], 4)).toMatchObject({
       ok: false,
@@ -517,9 +519,36 @@ describe('shaping the sound', () => {
     })
     expect(mocks.showItemInFolder).toHaveBeenCalledTimes(1)
     // "Saved", and a click shows the file.
-    expect(mocks.notifications.at(-1)?.title).toBe('Saved to Downloads')
+    expect(mocks.notifications.at(-1)?.title).toBe('Saved')
     mocks.notifications.at(-1)?.click?.()
     expect(mocks.showItemInFolder).toHaveBeenCalledTimes(2)
+  })
+
+  it('saves into the folder the user picked, and only one the user picked', async () => {
+    writePlugin(join(root, 'bundled', 'saver'), {
+      id: 'saver',
+      name: 'Saver',
+      version: '1.0.0',
+      permissions: ['downloads', 'network:cdn.example']
+    })
+    const service = await load()
+    service.setPluginEnabled('saver', true)
+    host().emit('message', { type: 'started' })
+    const music = join(root, 'Music')
+
+    expect(await call('downloads.folder', [], 1)).toMatchObject({ value: '/unused' })
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
+    expect(await call('downloads.chooseFolder', [], 2)).toMatchObject({ ok: true, value: null })
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [music] })
+    expect(await call('downloads.chooseFolder', ['C:\\Windows'], 3)).toMatchObject({
+      value: music
+    })
+    expect(await call('downloads.folder', [], 4)).toMatchObject({ value: music })
+
+    mocks.saveDownload.mockResolvedValue('a.mp3')
+    const request = { name: 'a', extension: 'mp3', urls: ['https://cdn.example/1'] }
+    await call('downloads.save', [request], 5)
+    expect(mocks.saveDownload).toHaveBeenLastCalledWith(music, request, expect.any(Function))
   })
 
   it('shows the Download button while a plugin offers it, and says when a press fails', async () => {

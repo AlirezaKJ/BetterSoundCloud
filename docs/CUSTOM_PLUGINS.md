@@ -109,7 +109,9 @@ Pitch plugin (`resources/plugins/pitch/`) hands to `bsc.audio.setPitch`.
 Hosts are exact: `network:api.example.com` does not cover `www.example.com`. No wildcards.
 
 **`downloads` saves, it does not reach further.** Main fetches the addresses you give
-`bsc.downloads.save`, and every one must be on a host your plugin lists as `network:<host>`. The
+`bsc.downloads.save` into the Downloads folder, or the folder the user picked for your plugin
+(`bsc.downloads.chooseFolder`), and every address must be on a host your plugin lists as
+`network:<host>`. The
 file is audio only (`mp3` or `m4a`), its name is made safe for every system, a file already there
 is never overwritten, and nothing is left behind when a part fails. The bundled Downloader
 (`resources/plugins/downloader/`) is the example.
@@ -213,6 +215,8 @@ The full, typed contract is `src/shared/plugin-api.ts`.
 | `bsc.audio.onStatus(fn)`                    | `audio`          | The engine's `{ state: 'off' \| 'starting' \| 'running' \| 'stopped', message }`, now and on every change. `message` says why it stopped, for your status line                                                                                                     |
 | `bsc.audio.graphicEqualiser(bands, gains)`  | `audio`          | Filters for a graphic equaliser, tuned so the sound passes through each band's gain. Pure                                                                                                                                                                          |
 | `bsc.downloads.save(request)`               | `downloads`      | `{ name, extension, urls }`: fetch `urls` in order into one file in the Downloads folder, `extension` `mp3` or `m4a`. Resolves to `{ file }`, the name it was saved under, once it is all written; rejects, leaving nothing, if a part fails                       |
+| `bsc.downloads.folder()`                    | `downloads`      | Where `save` writes: the folder the user chose for your plugin, else Downloads                                                                                                                                                                                     |
+| `bsc.downloads.chooseFolder()`              | `downloads`      | Let the user pick another folder in the system's picker. Resolves with it, or `null` when they cancel. Your plugin cannot name one itself                                                                                                                          |
 | `bsc.downloads.onRequest(fn)`               | `downloads`      | Offer a Download button in SoundCloud's player bar while `fn` listens. A press calls `fn`; the button is busy until its promise settles, and a rejection's message is shown in a notification. `save` already announces a saved file                               |
 | `bsc.downloads.show(file)`                  | `downloads`      | Show a file your plugin saved during this run in the system's file manager                                                                                                                                                                                         |
 

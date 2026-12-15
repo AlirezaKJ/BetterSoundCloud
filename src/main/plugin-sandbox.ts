@@ -280,6 +280,15 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
         requirePermission('downloads', 'bsc.downloads.show')
         await bridge.call('downloads.show', [String(file)])
       },
+      folder: async () => {
+        requirePermission('downloads', 'bsc.downloads.folder')
+        return String(await bridge.call('downloads.folder', []))
+      },
+      chooseFolder: async () => {
+        requirePermission('downloads', 'bsc.downloads.chooseFolder')
+        const folder = await bridge.call('downloads.chooseFolder', [])
+        return typeof folder === 'string' ? folder : null
+      },
       onRequest: (listener: () => unknown) => {
         requirePermission('downloads', 'bsc.downloads.onRequest')
         const unsubscribe = subscribe(downloadListeners, listener)
