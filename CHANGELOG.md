@@ -11,7 +11,8 @@ Each version's entry is also its release notes on GitHub.
   another folder to save to. Unlike 0.7.x's, a title with `/`, `:` or
   `?` in it saves fine, a failed download says why instead of staying on "Started downloading",
   and "Saved" means the whole file is written. Tracks protected by DRM and 30-second previews
-  can't be saved, and it says so. By @ApOTaG.
+  can't be saved, and it says so. By @ApOTaG in
+  [#133](https://github.com/AlirezaKJ/BetterSoundCloud/pull/133).
 - **Play, pause, skip and change the volume in the full-screen showcase**: buttons at the bottom
   that show when you move the pointer, or Space, ← / →, − / + and M. The volume is
   BetterSoundCloud's own, as with the volume shortcuts. By @Jeter361 in
