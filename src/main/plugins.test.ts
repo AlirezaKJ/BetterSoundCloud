@@ -43,12 +43,26 @@ const mocks = vi.hoisted(() => ({
   openInBrowser: vi.fn(),
   openPath: vi.fn(),
   showItemInFolder: vi.fn(),
-  saveDownload: vi.fn()
+  saveDownload: vi.fn(),
+  notifications: [] as { title: string; body: string; click: (() => void) | null }[]
 }))
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/unused' },
   net: { fetch: vi.fn() },
+  nativeImage: { createFromPath: () => ({}) },
+  Notification: class {
+    static isSupported = () => true
+    entry: { title: string; body: string; click: (() => void) | null }
+    constructor(options: { title: string; body: string }) {
+      this.entry = { title: options.title, body: options.body, click: null }
+      mocks.notifications.push(this.entry)
+    }
+    on(_event: string, click: () => void) {
+      this.entry.click = click
+    }
+    show() {}
+  },
   shell: { openPath: mocks.openPath, showItemInFolder: mocks.showItemInFolder },
   utilityProcess: {
     fork: vi.fn(() => {
@@ -502,6 +516,43 @@ describe('shaping the sound', () => {
       error: 'bsc.downloads.show shows only a file this plugin saved'
     })
     expect(mocks.showItemInFolder).toHaveBeenCalledTimes(1)
+    // "Saved", and a click shows the file.
+    expect(mocks.notifications.at(-1)?.title).toBe('Saved to Downloads')
+    mocks.notifications.at(-1)?.click?.()
+    expect(mocks.showItemInFolder).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the Download button while a plugin offers it, and says when a press fails', async () => {
+    writePlugin(join(root, 'bundled', 'saver'), {
+      id: 'saver',
+      name: 'Saver',
+      version: '1.0.0',
+      permissions: ['downloads']
+    })
+    const service = await load()
+    service.setPluginEnabled('saver', true)
+    host().emit('message', { type: 'started' })
+    const states: unknown[] = []
+    service.onDownloadButtonChange((state) => states.push(state))
+
+    expect(await call('downloads.offer', [true], 1)).toMatchObject({ ok: true })
+    expect(service.getDownloadButton()).toEqual({ available: true, busy: false })
+
+    service.pressDownload()
+    service.pressDownload() // busy: one press at a time
+    expect(host().sent('download')).toHaveLength(1)
+    expect(service.getDownloadButton()).toEqual({ available: true, busy: true })
+
+    const before = mocks.notifications.length
+    expect(await call('downloads.done', ['DRM'], 2)).toMatchObject({ ok: true })
+    expect(service.getDownloadButton()).toEqual({ available: true, busy: false })
+    expect(mocks.notifications.slice(before)).toMatchObject([
+      { title: 'Couldn’t download this track', body: 'DRM' }
+    ])
+
+    service.setPluginEnabled('saver', false)
+    expect(service.getDownloadButton()).toEqual({ available: false, busy: false })
+    expect(states.at(-1)).toEqual({ available: false, busy: false })
   })
 
   it('takes a plugin’s filters and visualizer away when it is turned off, and when it crashes', async () => {

@@ -63,6 +63,8 @@ export type RunningPlugin = {
   audio(status: AudioStatus): void
   settings(values: Record<string, boolean | string>): void
   action(id: string): void
+  /** The player bar's Download button was pressed: run the plugin's listener, then say how it went. */
+  download(): void
   /** Call `deactivate`, then clear every timer and listener the plugin left behind. */
   stop(): Promise<void>
 }
@@ -82,6 +84,7 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
   const settingsListeners = new Set<(values: Record<string, boolean | string>) => void>()
   const actionListeners = new Set<(id: string) => void>()
   const audioListeners = new Set<(status: AudioStatus) => void>()
+  const downloadListeners = new Set<() => unknown>()
   /** The engine's last status, so a listener added later hears it at once. */
   let audioStatus: AudioStatus | null = null
   let settings = { ...start.settings }
@@ -276,6 +279,21 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
       show: async (file: string) => {
         requirePermission('downloads', 'bsc.downloads.show')
         await bridge.call('downloads.show', [String(file)])
+      },
+      onRequest: (listener: () => unknown) => {
+        requirePermission('downloads', 'bsc.downloads.onRequest')
+        const unsubscribe = subscribe(downloadListeners, listener)
+        // Main shows the player bar's button while some listener is there.
+        const offer = (offered: boolean): void => {
+          bridge.call('downloads.offer', [offered]).then(undefined, (e: unknown) => {
+            warn('offering the Download button failed:', e)
+          })
+        }
+        if (downloadListeners.size === 1) offer(true)
+        return () => {
+          unsubscribe()
+          if (downloadListeners.size === 0 && !stopped) offer(false)
+        }
       }
     })
   })
@@ -339,6 +357,7 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
     settingsListeners.clear()
     actionListeners.clear()
     audioListeners.clear()
+    downloadListeners.clear()
   }
 
   try {
@@ -364,6 +383,20 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
       deliver(settingsListeners, 'A settings listener', { ...values })
     },
     action: (id) => deliver(actionListeners, 'An action listener', id),
+    download: () => {
+      const [listener] = downloadListeners
+      void (async () => {
+        let problem = ''
+        try {
+          // Awaited, not `instanceof`-checked: the plugin's promise is from its own realm.
+          if (listener) await listener()
+        } catch (error) {
+          problem = isErrorLike(error) ? error.message : String(error)
+        }
+        if (stopped) return
+        await bridge.call('downloads.done', [problem]).then(undefined, () => undefined)
+      })()
+    },
     stop: async () => {
       if (stopped) return
       try {

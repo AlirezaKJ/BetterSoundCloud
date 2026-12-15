@@ -51,13 +51,16 @@ module.exports = {
       if (changed) showActions()
     })
     bsc.actions.onPress((id) => {
-      if (id === 'download') void download()
+      // The status line already says how it went.
+      if (id === 'download') download().catch(() => undefined)
       if (id === 'show' && lastFile) {
         bsc.downloads.show(lastFile).catch((/** @type {unknown} */ error) => {
           bsc.warn('could not show the file:', error)
         })
       }
     })
+    // The player bar's Download button: the app says "Saved", or this rejection's message.
+    bsc.downloads.onRequest(() => download())
     current = await bsc.nowPlaying.get()
     bsc.status.set({
       lead: 'Ready',
@@ -82,9 +85,11 @@ function showActions() {
   api.actions.set(actions)
 }
 
+/** Rejects with what went wrong, after the status line says it too. */
 async function download() {
   const track = current
-  if (!api || busy || !track?.url) return
+  if (!api || busy) return
+  if (!track?.url) throw new Error('Nothing is playing.')
   busy = true
   showActions()
   const name = fileName(track)
@@ -96,6 +101,7 @@ async function download() {
   } catch (error) {
     api.status.set({ lead: 'Not saved', detail: `“${name}”`, problem: message(error) })
     api.warn('download failed:', error)
+    throw error
   } finally {
     busy = false
     showActions()

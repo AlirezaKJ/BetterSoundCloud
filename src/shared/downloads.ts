@@ -17,6 +17,12 @@ export type DownloadRequest = {
   urls: string[]
 }
 
+/**
+ * The player bar's Download button: there while a plugin offers it (`bsc.downloads.onRequest`),
+ * busy while that plugin answers a press.
+ */
+export type DownloadButtonState = { available: boolean; busy: boolean }
+
 /** An HLS track is a few hundred parts at most (a 10-hour mix in 10-second parts is 3,600). */
 export const MAX_DOWNLOAD_PARTS = 5_000
 

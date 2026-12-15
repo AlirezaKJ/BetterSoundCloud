@@ -3,7 +3,7 @@
   "name": "Downloader",
   "version": "1.0.0",
   "author": "BetterSoundCloud",
-  "description": "Saves the track you’re playing to your Downloads folder, as MP3 where SoundCloud offers it and AAC (.m4a) otherwise. Tracks protected by DRM can’t be saved. Respect the artist’s rights and SoundCloud’s terms.",
+  "description": "A button in the play bar saves the track you’re playing to your Downloads folder, as MP3 where SoundCloud offers it and AAC (.m4a) otherwise. Tracks protected by DRM can’t be saved. Respect the artist’s rights and SoundCloud’s terms.",
   "homepage": "https://github.com/AlirezaKJ/BetterSoundCloud",
   "main": "index.js",
   "permissions": [

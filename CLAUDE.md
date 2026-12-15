@@ -368,6 +368,8 @@ views:
 | `closeVisualView`                                           | send           | the view of its own only                                                                                                      |
 | `reportVisualViewLook`                                      | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                         |
 | `onVisualViewState`                                         | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                                       |
+| `downloadPlaying`                                           | send           | the player view only; to the plugin offering Download (`pressDownload`, main/plugins.ts)                                      |
+| `onDownloadButton`                                          | subscribe      | pushed to the player view: whether a plugin offers Download, and whether a press is being answered                            |
 | `pageStatusAction`                                          | send           | the status view only; re-checked against `shell.pageStatus`                                                                   |
 | `onPageStatus`                                              | subscribe      | pushed to the status view (on its load and on every change)                                                                   |
 | `listPlugins`, `setPluginEnabled`, `setPluginSetting`       | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                 |
@@ -964,7 +966,12 @@ Rules that hold this together:
   main a name, `mp3` or `m4a`, and https addresses; `callAllowed` lets it through only when every
   address's host is one of the plugin's `network:` hosts, and main fetches them with `net.fetch`
   into the system's Downloads folder (`main/downloads.ts`): a safe name, never overwriting, nothing
-  left behind on failure. `bsc.downloads.show` reveals only files that plugin saved this run. The
+  left behind on failure. `bsc.downloads.show` reveals only files that plugin saved this run.
+  `bsc.downloads.onRequest` offers a Download button first among the player-bar buttons
+  (`setDownloadButton` in window.ts widens the reservation by 34px, like the Visualizer's); a
+  press goes to that plugin, the button is busy until it answers (`downloads.done`), and main
+  shows a system notification: "Saved to Downloads" (a click shows the file) or the plugin's
+  error. The offer ends when the plugin stops, however it stops. The
   Downloader (resources/plugins/downloader) is its one user: SoundCloud's `client_id` read from
   its scripts, `/resolve`, MP3 over HLS else AAC over HLS, refusing DRM and previews. In the
   plugin's process and main, never a renderer: v0.7.x's renderer requests all died on CORS.

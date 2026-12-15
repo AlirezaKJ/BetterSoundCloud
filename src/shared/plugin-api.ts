@@ -173,6 +173,13 @@ export type PluginApi = {
     }>
     /** Show a file this plugin saved during this run in the system's file manager. */
     show(file: string): Promise<void>
+    /**
+     * Offer a Download button in SoundCloud's player bar, for as long as this listens. A press
+     * calls `listener`; the button is busy until its promise settles, and if it rejects, the app
+     * shows the error's message in a notification. A saved file is announced by `save` itself:
+     * a notification that shows the file in its folder when clicked.
+     */
+    onRequest(listener: () => void | Promise<void>): () => void
   }
 }
 

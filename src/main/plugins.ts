@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { app, net, shell, utilityProcess } from 'electron'
+import { app, nativeImage, net, Notification, shell, utilityProcess } from 'electron'
 import type { UtilityProcess } from 'electron'
 import {
   callAllowed,
@@ -22,6 +22,7 @@ import type { PluginAction, PluginStatus } from '@shared/plugin-api'
 import { readAudioFilters, readAudioPitch } from '@shared/audio'
 import { readVisualizerConfig } from '@shared/visualizer'
 import { readDownloadRequest } from '@shared/downloads'
+import type { DownloadButtonState } from '@shared/downloads'
 import { getNowPlaying, onNowPlayingChange } from './now-playing'
 import {
   clearAudio,
@@ -308,6 +309,7 @@ function stop(id: string): void {
   // Whatever it was doing to the sound ends with it, whether or not it says goodbye.
   clearAudio(id)
   clearVisualizer(id)
+  if (downloadOffer === id) changeDownloadButton(null, false)
   const runtime = runtimes.get(id)
   if (!runtime) return
   if (runtime.startTimer) clearTimeout(runtime.startTimer)
@@ -377,6 +379,52 @@ function handle(
  * only those, so a plugin cannot point the file manager at anything else in the folder.
  */
 const savedFiles = new Set<string>()
+
+/**
+ * The player bar's Download button: the plugin offering it (`bsc.downloads.onRequest`), and
+ * whether that plugin is still answering a press. Main draws nothing; window.ts does, told here.
+ */
+let downloadOffer: string | null = null
+let downloadBusy = false
+const downloadButtonListeners = new Set<(state: DownloadButtonState) => void>()
+
+export function getDownloadButton(): DownloadButtonState {
+  return { available: downloadOffer !== null, busy: downloadBusy }
+}
+
+export function onDownloadButtonChange(listener: (state: DownloadButtonState) => void): void {
+  downloadButtonListeners.add(listener)
+}
+
+function changeDownloadButton(offer: string | null, busy: boolean): void {
+  if (offer === downloadOffer && busy === downloadBusy) return
+  downloadOffer = offer
+  downloadBusy = offer !== null && busy
+  for (const listener of downloadButtonListeners) listener(getDownloadButton())
+}
+
+/** The Download button was pressed: the plugin offering it saves what is playing. */
+export function pressDownload(): void {
+  const runtime = downloadOffer ? runtimes.get(downloadOffer) : undefined
+  if (downloadBusy || runtime?.state !== 'running' || !runtime.child) return
+  runtime.child.postMessage({ type: 'download' })
+  changeDownloadButton(downloadOffer, true)
+}
+
+/** Kept, or a notification collected too early loses its click handler. */
+let lastNotification: Notification | null = null
+
+/** A system notification, as the updater shows them. Windows takes it away by itself. */
+function notifyUser(title: string, body: string, onClick?: () => void): void {
+  if (!Notification.isSupported()) return
+  lastNotification = new Notification({
+    title,
+    body,
+    icon: nativeImage.createFromPath(join(import.meta.dirname, '../../resources/icon.png'))
+  })
+  if (onClick) lastNotification.on('click', onClick)
+  lastNotification.show()
+}
 
 /**
  * Do what a plugin asked, if what it was given allows it. Async so that a refusal, thrown, comes
@@ -469,7 +517,11 @@ async function answer(
       const folder = app.getPath('downloads')
       // `net.fetch`, the app's own network stack, so a system proxy applies as it does to bsc.fetch.
       const file = await saveDownload(folder, request, (url, init) => net.fetch(url, init))
-      savedFiles.add(`${id}\0${join(folder, file)}`)
+      const path = join(folder, file)
+      savedFiles.add(`${id}\0${path}`)
+      notifyUser('Saved to Downloads', `${file}\nClick to show it in its folder.`, () =>
+        shell.showItemInFolder(path)
+      )
       return { file }
     }
     case 'downloads.show': {
@@ -480,6 +532,16 @@ async function answer(
       shell.showItemInFolder(path)
       return null
     }
+    case 'downloads.offer':
+      if (args[0] === true) changeDownloadButton(id, downloadOffer === id && downloadBusy)
+      else if (downloadOffer === id) changeDownloadButton(null, false)
+      return null
+    case 'downloads.done': {
+      if (downloadOffer === id) changeDownloadButton(id, false)
+      const problem = typeof args[0] === 'string' ? args[0].slice(0, 300) : ''
+      if (problem) notifyUser('Couldn’t download this track', problem)
+      return null
+    }
   }
 }
 
@@ -488,6 +550,8 @@ function exited(plugin: Found, runtime: Runtime, code: number): void {
   // A crashed or failed plugin leaves the sound as SoundCloud plays it, and draws nothing.
   clearAudio(plugin.manifest?.id ?? plugin.folder)
   clearVisualizer(plugin.manifest?.id ?? plugin.folder)
+  if (downloadOffer === (plugin.manifest?.id ?? plugin.folder))
+    changeDownloadButton(null, false)
   if (runtime.startTimer) clearTimeout(runtime.startTimer)
   if (runtime.stopping) return
 

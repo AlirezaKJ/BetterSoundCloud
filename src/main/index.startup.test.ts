@@ -90,6 +90,7 @@ vi.mock('./window', () => ({
   setTrackLoaded: vi.fn(),
   setAudioStopped: vi.fn(),
   setVisualViewAvailable: vi.fn(),
+  setDownloadButton: vi.fn(),
   setVisualBackdropWanted: vi.fn(),
   toggleVisualView: vi.fn(),
   closeVisualView: vi.fn()
@@ -189,7 +190,10 @@ vi.mock('./plugins', () => ({
   setPluginEnabled: vi.fn(),
   setPluginSetting: vi.fn(),
   runPluginAction: vi.fn(),
-  openPluginsFolder: vi.fn()
+  openPluginsFolder: vi.fn(),
+  getDownloadButton: () => ({ available: false, busy: false }),
+  onDownloadButtonChange: vi.fn(),
+  pressDownload: vi.fn()
 }))
 // The real one writes the welcome's record into the profile; the welcome has its own tests.
 vi.mock('./onboarding', () => ({

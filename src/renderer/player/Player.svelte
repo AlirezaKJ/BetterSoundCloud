@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import type { PageTheme } from '@shared/page-theme'
   import type { VisualViewState } from '@shared/visualizer'
+  import type { DownloadButtonState } from '@shared/downloads'
 
   /*
    * Our buttons at the right-hand end of SoundCloud's play controls.
@@ -19,6 +20,9 @@
    * because the showcase covers it while open. The visualizer button opens the Visualizer's view of
    * its own over the page, and is there only while that plugin offers it; it comes first, so the
    * other two never move when it comes and goes (main widens the reservation by the same 34px).
+   * Download, there while a plugin offers it (the Downloader), comes before it for the same
+   * reason; it is disabled while a press is being answered, and the app's notification says how
+   * it went.
    *
    * The glyph colour follows SOUNDCLOUD's light/dark setting, not ours. This overlay is a
    * separate document composited over their bar, so it cannot inherit their colours the way
@@ -29,6 +33,7 @@
   let page = $state<PageTheme>('dark')
   let lyricsShown = $state(false)
   let visualView = $state<VisualViewState>({ available: false, open: false })
+  let download = $state<DownloadButtonState>({ available: false, busy: false })
 
   onMount(() => {
     const stopTheme = window.bsc.onPageTheme((t) => {
@@ -40,15 +45,37 @@
     const stopVisualView = window.bsc.onVisualViewState((state) => {
       visualView = state
     })
+    const stopDownload = window.bsc.onDownloadButton((state) => {
+      download = state
+    })
     return () => {
       stopTheme()
       stopLyrics()
       stopVisualView()
+      stopDownload()
     }
   })
 </script>
 
 <div class="player" data-bsc-player-controls class:light={page === 'light'}>
+  {#if download.available}
+    <button
+      class="btn"
+      title={download.busy ? 'Downloading…' : 'Download this track'}
+      aria-label="Download this track"
+      aria-busy={download.busy}
+      disabled={download.busy}
+      onclick={() => window.bsc.downloadPlaying()}
+    >
+      <!-- An arrow down into a tray. -->
+      <svg viewBox="0 -960 960 960" aria-hidden="true">
+        <path
+          d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"
+        />
+      </svg>
+    </button>
+  {/if}
+
   {#if visualView.available}
     <button
       class="btn"
@@ -155,6 +182,13 @@
 
   .player.light .btn:active {
     background: rgb(0 0 0 / 14%);
+  }
+
+  /* Busy: still there, so nothing moves, but plainly not pressable. */
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    background: transparent;
   }
 
   .btn:focus-visible {

@@ -62,6 +62,8 @@ function fakeSoundCloud(track: Record<string, unknown>) {
     fetched: [] as string[],
     saved: [] as { name: string; extension: string; urls: string[] }[],
     shown: [] as string[],
+    offered: [] as unknown[],
+    done: [] as unknown[],
     saveFails: '',
     /** SoundCloud lists MP3 but answers 404 for its stream, as it does for many tracks. */
     mp3Gone: false,
@@ -115,6 +117,12 @@ function fakeSoundCloud(track: Record<string, unknown>) {
         }
         case 'downloads.show':
           sc.shown.push(String(args[0]))
+          return Promise.resolve(null)
+        case 'downloads.offer':
+          sc.offered.push(args[0])
+          return Promise.resolve(null)
+        case 'downloads.done':
+          sc.done.push(args[0])
           return Promise.resolve(null)
         default:
           return Promise.resolve(null)
@@ -205,6 +213,24 @@ describe('the Downloader plugin', () => {
         'https://playback.media-streaming.soundcloud.cloud/x/aac/seg/2.m4s'
       ]
     })
+  })
+
+  it('offers the player bar’s Download button, and tells the app how a press went', async () => {
+    const { sc, plugin } = await start(track([MP3]))
+    expect(sc.offered).toEqual([true])
+
+    plugin.download()
+    await vi.waitFor(() => expect(sc.done).toEqual(['']))
+    expect(sc.saved).toHaveLength(1)
+
+    sc.track = track([ENCRYPTED])
+    plugin.download()
+    await vi.waitFor(() =>
+      expect(sc.done).toEqual([
+        '',
+        'This track is protected by DRM (Widevine), so it can’t be saved.'
+      ])
+    )
   })
 
   it('saves AAC when SoundCloud lists MP3 but will not serve it', async () => {
