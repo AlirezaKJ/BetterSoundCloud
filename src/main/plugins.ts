@@ -537,7 +537,11 @@ async function answer(
       return { file }
     }
     case 'downloads.show': {
-      const path = savedFiles.get(`${id}\0${key}`)
+      // The whole name, not `key`: that is cut at 100 characters, and a saved name can be longer
+      // (safeFileName keeps 120, plus " (2)" and the extension), so a long title's file was not
+      // found. A lookup in the plugin's own map, so its length costs nothing.
+      const file = typeof args[0] === 'string' ? args[0] : ''
+      const path = savedFiles.get(`${id}\0${file}`)
       if (!path) throw new Error('bsc.downloads.show shows only a file this plugin saved')
       shell.showItemInFolder(path)
       return null
@@ -561,7 +565,10 @@ async function answer(
       else if (downloadOffer === id) changeDownloadButton(null, false)
       return null
     case 'downloads.done': {
-      if (downloadOffer === id) changeDownloadButton(id, false)
+      // Only the answer to a press of ours: otherwise any plugin with the permission could put a
+      // notification on screen whenever it liked.
+      if (downloadOffer !== id || !downloadBusy) return null
+      changeDownloadButton(id, false)
       const problem = typeof args[0] === 'string' ? args[0].slice(0, 300) : ''
       if (problem) notifyUser('Couldn’t download this track', problem)
       return null

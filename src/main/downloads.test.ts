@@ -20,14 +20,16 @@ afterEach(() => {
 /** Answers each address with its own path as text, or with a status for the ones listed. */
 function fakeNetwork(failing: Record<string, number> = {}) {
   const asked: string[] = []
-  const fetchPart: FetchPart = (url) => {
+  const credentials: string[] = []
+  const fetchPart: FetchPart = (url, init) => {
     asked.push(url)
+    credentials.push(init.credentials)
     const status = failing[url]
     return Promise.resolve(
       status ? new Response('', { status }) : new Response(`[${new URL(url).pathname}]`)
     )
   }
-  return { asked, fetchPart }
+  return { asked, credentials, fetchPart }
 }
 
 const parts = [
@@ -48,6 +50,13 @@ describe('saveDownload', () => {
     expect(network.asked).toEqual(parts)
     expect(readFileSync(join(folder, file), 'utf8')).toBe('[/init.mp4][/1.m4s][/2.m4s]')
     expect(readdirSync(folder)).toEqual([file])
+  })
+
+  it('fetches every part without cookies', async () => {
+    // Main's net.fetch is the content view's session: its SoundCloud cookies must not go along.
+    const network = fakeNetwork()
+    await saveDownload(folder, { name: 'x', extension: 'mp3', urls: parts }, network.fetchPart)
+    expect(network.credentials).toEqual(['omit', 'omit', 'omit'])
   })
 
   it('never overwrites a file already there', async () => {

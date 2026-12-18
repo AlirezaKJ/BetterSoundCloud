@@ -18,6 +18,13 @@
  * Every request goes through `bsc.fetch` (the app's network stack, in this plugin's process)
  * and main: never SoundCloud's page, where v0.7.x's requests were all refused by CORS.
  *
+ * THE BOT CHECK. Steps 1 to 3 are not how SoundCloud's own page asks: no cookies, and a client id
+ * read from its scripts. That bends the app's "parity, not evasion" rule, which the maintainer
+ * accepted for this plugin on the condition that it is a switch: off by default, and nothing is
+ * sent until a press. To ask as little as possible, the client id is kept between runs, and once
+ * the bot check refuses a request this run asks nothing more. The planned replacement asks the
+ * API nothing at all, reusing the playlist SoundCloud's own player already fetched (docs/TODO.md).
+ *
  * WHAT IT REFUSES, AND SAYS SO. A track protected by DRM (Widevine: only encrypted transcodings,
  * or a playlist with a key), a 30-second preview (a Go+ track for someone without Go+), and a
  * track SoundCloud blocks in the listener's country. Every failure lands on the status line;
@@ -30,6 +37,8 @@
 
 const SITE = 'https://soundcloud.com/'
 const API = 'https://api-v2.soundcloud.com'
+/** The shape of SoundCloud's web client id. */
+const CLIENT_ID = /^[A-Za-z0-9]{32}$/
 
 /** @type {PluginApi | null} */
 let api = null
@@ -40,8 +49,22 @@ let busy = false
 let lastFile = ''
 /** Where files go, as main says: the folder the user chose, else Downloads. */
 let folder = ''
-/** Read from SoundCloud's scripts once, and again when SoundCloud stops accepting it. */
+/**
+ * Read from SoundCloud's scripts, and again only when SoundCloud stops accepting it. Kept between
+ * runs (`bsc.storage`): reading it means loading SoundCloud's home page without its cookies,
+ * the request least like SoundCloud's own page, so it should happen rarely, not once per launch.
+ */
 let clientId = ''
+/**
+ * Set once SoundCloud's bot check (DataDome) has refused one of our requests. From then on this
+ * run asks SoundCloud nothing more, since more requests would only add to what the bot check
+ * holds against the listener's IP and their sign-in; turning the plugin off and on tries again.
+ */
+let botChecked = false
+
+/** What the listener reads when the bot check refuses us: what happened, and the way out. */
+const BOT_CHECK =
+  'SoundCloud’s bot check refused the Downloader. If SoundCloud starts blocking your sign-in, likes or follows, turn the Downloader off.'
 
 module.exports = {
   /** @param {PluginApi} bsc */
@@ -66,6 +89,8 @@ module.exports = {
     bsc.downloads.onRequest(() => download())
     current = await bsc.nowPlaying.get()
     folder = await bsc.downloads.folder()
+    const kept = await bsc.storage.get('clientId')
+    if (typeof kept === 'string' && CLIENT_ID.test(kept)) clientId = kept
     bsc.status.set({
       lead: 'Ready',
       detail: `Press the download button in the play bar, or “Download this track” here. Files go to ${folder}.`
@@ -133,6 +158,7 @@ async function download() {
  * @param {string} name
  */
 async function save(bsc, track, name) {
+  if (botChecked) throw new Error(BOT_CHECK)
   const found = await apiGet(bsc, `${API}/resolve`, { url: track.url })
   if (found === null) {
     throw new Error('SoundCloud can’t find this track. It may be private or removed.')
@@ -258,7 +284,7 @@ function playlistParts(text, base) {
 /**
  * A GET to SoundCloud's API with our client id, read as JSON, or null for a 404. A 401 or 403
  * with an id we read earlier means SoundCloud has moved on to a new one: read it again and try
- * once more.
+ * once more. Never when the bot check refused us, which a retry would only provoke further.
  * @param {PluginApi} bsc
  * @param {string} address
  * @param {Record<string, string>} params
@@ -267,12 +293,18 @@ function playlistParts(text, base) {
 async function apiGet(bsc, address, params) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const fresh = !clientId
-    if (fresh) clientId = await findClientId(bsc)
+    if (fresh) {
+      clientId = await findClientId(bsc)
+      await bsc.storage.set('clientId', clientId).catch((/** @type {unknown} */ error) => {
+        bsc.warn('could not keep the client id:', error)
+      })
+    }
     const url = new URL(address)
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
     url.searchParams.set('client_id', clientId)
     const response = await bsc.fetch(url.href)
     if (response.ok) return response.json()
+    await refuseIfBotCheck(response)
     if ((response.status === 401 || response.status === 403) && !fresh) {
       clientId = ''
       continue
@@ -290,7 +322,10 @@ async function apiGet(bsc, address, params) {
  */
 async function findClientId(bsc) {
   const page = await bsc.fetch(SITE)
-  if (!page.ok) throw new Error(`SoundCloud answered ${page.status}.`)
+  if (!page.ok) {
+    await refuseIfBotCheck(page)
+    throw new Error(`SoundCloud answered ${page.status}.`)
+  }
   const html = await page.text()
   const scripts = [
     ...html.matchAll(/<script[^>]+src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)
@@ -302,6 +337,20 @@ async function findClientId(bsc) {
     if (id) return id
   }
   throw new Error('Couldn’t read SoundCloud’s client id. SoundCloud may have changed its site.')
+}
+
+/**
+ * When a refusal came from SoundCloud's bot check rather than SoundCloud itself, say so and ask
+ * nothing more this run (`botChecked`). DataDome's answer to a request it blocks carries the
+ * address of its captcha page on captcha-delivery.com, the host src/main/diagnostics.ts knows its
+ * challenges by. Not yet seen from this plugin; any other refusal is reported as it was.
+ * @param {{ text(): Promise<string> }} response a response that was not ok
+ */
+async function refuseIfBotCheck(response) {
+  const body = await response.text()
+  if (!body.includes('captcha-delivery.com')) return
+  botChecked = true
+  throw new Error(BOT_CHECK)
 }
 
 /**

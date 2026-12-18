@@ -18,7 +18,10 @@ import type { DownloadRequest } from '@shared/downloads'
  * plugin hears the file's name, the file is complete.
  */
 
-export type FetchPart = (url: string, init: { signal: AbortSignal }) => Promise<Response>
+export type FetchPart = (
+  url: string,
+  init: { signal: AbortSignal; credentials: 'omit' }
+) => Promise<Response>
 
 /** One part may take this long; HLS parts are a few hundred kilobytes. */
 const PART_TIMEOUT_MS = 60_000
@@ -38,7 +41,13 @@ export async function saveDownload(
   let bytes = 0
   try {
     for (const [index, url] of request.urls.entries()) {
-      const response = await fetchPart(url, { signal: AbortSignal.timeout(PART_TIMEOUT_MS) })
+      // No cookies. Main's `net.fetch` is the content view's session (CLAUDE.md §10), so without
+      // this every part would carry whatever cookies that session holds for its host (measured
+      // 2026-12-18: they went along). The audio needs none of them.
+      const response = await fetchPart(url, {
+        signal: AbortSignal.timeout(PART_TIMEOUT_MS),
+        credentials: 'omit'
+      })
       if (!response.ok) {
         throw new Error(
           `the server answered ${response.status} for part ${index + 1} of ${request.urls.length}`

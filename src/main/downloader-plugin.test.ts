@@ -49,7 +49,7 @@ const ENCRYPTED = {
 const MP3_PLAYLIST = 'https://cf-hls-media.sndcdn.com/playlist/x/a.m3u8'
 const AAC_PLAYLIST = 'https://playback.media-streaming.soundcloud.cloud/x/aac/playlist.m3u8'
 
-function fakeSoundCloud(track: Record<string, unknown>) {
+function fakeSoundCloud(track: Record<string, unknown>, storage: Map<string, unknown>) {
   const sc = {
     /** The id SoundCloud's scripts carry now, and the ones its API accepts. */
     clientId: 'a'.repeat(32),
@@ -69,12 +69,22 @@ function fakeSoundCloud(track: Record<string, unknown>) {
     saveFails: '',
     /** SoundCloud lists MP3 but answers 404 for its stream, as it does for many tracks. */
     mp3Gone: false,
+    /** DataDome refuses every request to SoundCloud, as it answers a request it blocks. */
+    botCheck: false,
+    /** The plugin's `bsc.storage`, kept between runs. */
+    storage,
     statuses: [] as (PluginStatus | null)[],
     actions: [] as { id: string; disabled: boolean | undefined }[][]
   }
 
   const answer = (url: URL): { status: number; body: string } => {
     const json = (value: unknown) => ({ status: 200, body: JSON.stringify(value) })
+    if (sc.botCheck && url.hostname.endsWith('soundcloud.com')) {
+      return {
+        status: 403,
+        body: '{"url":"https://geo.captcha-delivery.com/captcha/?initialCid=x&cid=y"}'
+      }
+    }
     if (url.href === 'https://soundcloud.com/') {
       return {
         status: 200,
@@ -111,6 +121,11 @@ function fakeSoundCloud(track: Record<string, unknown>) {
       switch (method) {
         case 'nowPlaying.get':
           return Promise.resolve(TRACK)
+        case 'storage.get':
+          return Promise.resolve(sc.storage.get(String(args[0])) ?? null)
+        case 'storage.set':
+          sc.storage.set(String(args[0]), args[1])
+          return Promise.resolve(null)
         case 'downloads.save': {
           const request = args[0] as { name: string; extension: string; urls: string[] }
           if (sc.saveFails) return Promise.reject(new Error(sc.saveFails))
@@ -154,8 +169,9 @@ const track = (transcodings: unknown[], extra: Record<string, unknown> = {}) => 
   ...extra
 })
 
-async function start(trackJson: Record<string, unknown>) {
-  const { sc, bridge } = fakeSoundCloud(trackJson)
+/** `storage` is what earlier runs kept; a fresh install's is empty. */
+async function start(trackJson: Record<string, unknown>, storage = new Map<string, unknown>()) {
+  const { sc, bridge } = fakeSoundCloud(trackJson, storage)
   const plugin = await runPlugin(
     {
       id: 'downloader',
@@ -313,6 +329,40 @@ describe('the Downloader plugin', () => {
     expect(sc.fetched.filter((u) => u === 'https://soundcloud.com/')).toHaveLength(
       homePageReads + 1
     )
+  })
+
+  it('keeps the client id between runs, so a new run does not read SoundCloud’s home page', async () => {
+    const first = await start(track([MP3]))
+    expect((await first.download())?.lead).toBe('Saved')
+    expect(first.sc.storage.get('clientId')).toBe('a'.repeat(32))
+
+    const next = await start(track([MP3]), first.sc.storage)
+    expect((await next.download())?.lead).toBe('Saved')
+    expect(next.sc.fetched.filter((u) => !u.includes('api-v2') && !u.includes('m3u8'))).toEqual(
+      []
+    )
+  })
+
+  it('stops asking SoundCloud once its bot check refuses, and says how to stop it', async () => {
+    const { sc, download } = await start(track([MP3]))
+    sc.botCheck = true
+    const refused = await download()
+    expect(refused).toMatchObject({ lead: 'Not saved' })
+    expect(refused?.problem).toContain('turn the Downloader off')
+    // One request, then nothing: no second client id read, no retry.
+    expect(sc.fetched).toEqual(['https://soundcloud.com/'])
+
+    sc.botCheck = false
+    expect((await download())?.problem).toContain('turn the Downloader off')
+    expect(sc.fetched).toHaveLength(1)
+  })
+
+  it('does not retry with a new client id when the bot check refuses a kept one', async () => {
+    const { sc, download } = await start(track([MP3]), new Map([['clientId', 'a'.repeat(32)]]))
+    sc.botCheck = true
+    expect((await download())?.problem).toContain('bot check')
+    expect(sc.fetched).toHaveLength(1)
+    expect(sc.fetched[0]).toContain('/resolve')
   })
 
   it('says why when main could not write the file', async () => {

@@ -966,17 +966,31 @@ Rules that hold this together:
   main a name, `mp3` or `m4a`, and https addresses; `callAllowed` lets it through only when every
   address's host is one of the plugin's `network:` hosts, and main fetches them with `net.fetch`
   into the system's Downloads folder (`main/downloads.ts`): a safe name, never overwriting, nothing
-  left behind on failure. `bsc.downloads.show` reveals only files that plugin saved this run.
+  left behind on failure. **Without cookies** (`credentials: 'omit'`): main's `net.fetch` is the
+  content view's session, and the parts once carried its cookies along (measured 2026-12-18).
+  `bsc.downloads.show` reveals only files that plugin saved this run.
   Where files go is the user's: `bsc.downloads.chooseFolder` opens main's folder picker and main
   keeps the answer in `<userData>/download-folders.json` (never the plugin's own storage, which
   the plugin can write), else Downloads. `bsc.downloads.onRequest` offers a Download button first among the player-bar buttons
   (`setDownloadButton` in window.ts widens the reservation by 34px, like the Visualizer's); a
   press goes to that plugin, the button is busy until it answers (`downloads.done`), and main
-  shows a system notification: "Saved to Downloads" (a click shows the file) or the plugin's
-  error. The offer ends when the plugin stops, however it stops. The
+  shows a system notification: "Saved" with the file's name (a click shows the file) or the
+  plugin's error. Main shows that error only while a press is being answered, so no plugin can
+  put a notification up unasked. The offer ends when the plugin stops, however it stops. The
   Downloader (resources/plugins/downloader) is its one user: SoundCloud's `client_id` read from
   its scripts, `/resolve`, MP3 over HLS else AAC over HLS, refusing DRM and previews. In the
   plugin's process and main, never a renderer: v0.7.x's renderer requests all died on CORS.
+- **The Downloader is the one exception to §10's parity, and it is a switch.** Its API requests
+  are not how SoundCloud's page asks (no cookies, a client id read from SoundCloud's scripts,
+  `sec-fetch-site: none`; measured 2026-12-18), from the listener's IP. The maintainer accepted
+  that (2026-12-18) on one condition: it can be turned off, so it stays off by default and sends
+  nothing until a press. Keep its requests few: the client id is kept between runs
+  (`bsc.storage`), and once SoundCloud's bot check refuses one (an answer naming
+  `captcha-delivery.com`), it asks nothing more until it is turned off and on, and its line says
+  to turn it off if SoundCloud starts blocking the listener. Its description, the README's
+  troubleshooting and the CHANGELOG say so too. Its replacement, which asks the API nothing and
+  reuses the playlist SoundCloud's own player fetched, is in docs/TODO.md. No other feature may
+  call SoundCloud's API from outside its page.
 - **No plugin code runs in SoundCloud's page.** The `page` permission exists so such plugins can
   be listed honestly ("can't be turned on"), not so they can run. It waits on the Milestone 1
   baseline, and when it comes it follows §7.

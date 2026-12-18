@@ -522,6 +522,13 @@ describe('shaping the sound', () => {
     expect(mocks.notifications.at(-1)?.title).toBe('Saved')
     mocks.notifications.at(-1)?.click?.()
     expect(mocks.showItemInFolder).toHaveBeenCalledTimes(2)
+
+    // A long title's file is found too: saved names run past the 100 characters of a storage key.
+    const long = `${'x'.repeat(120)} (2).mp3`
+    mocks.saveDownload.mockResolvedValue(long)
+    await call('downloads.save', [request], 5)
+    expect(await call('downloads.show', [long], 6)).toMatchObject({ ok: true })
+    expect(mocks.showItemInFolder).toHaveBeenLastCalledWith(join('/unused', long))
   })
 
   it('saves into the folder the user picked, and only one the user picked', async () => {
@@ -567,13 +574,18 @@ describe('shaping the sound', () => {
     expect(await call('downloads.offer', [true], 1)).toMatchObject({ ok: true })
     expect(service.getDownloadButton()).toEqual({ available: true, busy: false })
 
+    // An answer nobody pressed for puts nothing on screen.
+    const unasked = mocks.notifications.length
+    expect(await call('downloads.done', ['Look at me'], 2)).toMatchObject({ ok: true })
+    expect(mocks.notifications).toHaveLength(unasked)
+
     service.pressDownload()
     service.pressDownload() // busy: one press at a time
     expect(host().sent('download')).toHaveLength(1)
     expect(service.getDownloadButton()).toEqual({ available: true, busy: true })
 
     const before = mocks.notifications.length
-    expect(await call('downloads.done', ['DRM'], 2)).toMatchObject({ ok: true })
+    expect(await call('downloads.done', ['DRM'], 3)).toMatchObject({ ok: true })
     expect(service.getDownloadButton()).toEqual({ available: true, busy: false })
     expect(mocks.notifications.slice(before)).toMatchObject([
       { title: 'Couldn’t download this track', body: 'DRM' }

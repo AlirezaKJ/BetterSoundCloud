@@ -111,10 +111,16 @@ Hosts are exact: `network:api.example.com` does not cover `www.example.com`. No 
 **`downloads` saves, it does not reach further.** Main fetches the addresses you give
 `bsc.downloads.save` into the Downloads folder, or the folder the user picked for your plugin
 (`bsc.downloads.chooseFolder`), and every address must be on a host your plugin lists as
-`network:<host>`. The
-file is audio only (`mp3` or `m4a`), its name is made safe for every system, a file already there
-is never overwritten, and nothing is left behind when a part fails. The bundled Downloader
-(`resources/plugins/downloader/`) is the example.
+`network:<host>`. Main sends no cookies with them, so an address that needs the user's
+SoundCloud sign-in will not work. The file is audio only (`mp3` or `m4a`), its name is made safe
+for every system, a file already there is never overwritten, and nothing is left behind when a
+part fails. The bundled Downloader (`resources/plugins/downloader/`) is the example.
+
+**Ask SoundCloud as little as you can.** Requests from a plugin's `bsc.fetch` carry no cookies
+and are not shaped like those SoundCloud's own page makes, and they come from the user's own IP.
+SoundCloud's bot check can count them against the user's sign-in. Make no request until the user
+asks for one, keep what you can (`bsc.storage`), and stop once you are refused, as the
+Downloader does.
 
 **When a plugin of yours is turned on**, Settings lists its permissions and asks first. Built-in
 plugins list theirs on their row without asking (all but `audio`, which their descriptions
