@@ -92,8 +92,9 @@ credentials. v2's stated goal is to carry all of it.
   .rpm say a new version exists and link to it. One switch turns it all off
 - An equaliser, as a built-in plugin, shaping SoundCloud's sound without touching its page
 - Pitch, a second built-in plugin on the same engine: the key up or down, the speed unchanged
+- A downloader, a built-in plugin saving the playing track to the Downloads folder (not DRM)
 
-**Not yet built:** downloader, i18n, proxy, webhooks. Settings
+**Not yet built:** i18n, proxy, webhooks. Settings
 whose feature is missing render disabled and labelled rather than lying. Full backlog:
 [TODO.md](TODO.md).
 

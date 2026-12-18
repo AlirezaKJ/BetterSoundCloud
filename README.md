@@ -106,6 +106,10 @@ also installed Node.js for you (in `~/.nvm`), remove it only if nothing else of 
   **Pitch** ([#124](https://github.com/AlirezaKJ/BetterSoundCloud/issues/124)) and **a
   visualizer**, with 472 of MilkDrop's presets, which can also float behind SoundCloud's page:
   built-in plugins, off until you turn them on in Settings → Plugins.
+- **The track downloader is back**, as a built-in plugin: a button in the play bar saves the
+  track you're playing to your Downloads folder, as MP3 or AAC. Tracks protected by DRM can't be
+  saved. It is off until you turn it on, and if SoundCloud starts blocking you, turn it off
+  again: it asks SoundCloud for a track in a way SoundCloud's own page does not.
 - **Glass** on Windows 11: the window on a live blur of whatever is behind it. And the top bar can
   hide until you point at it.
 - **Import browser sign-in** (Settings → Advanced), for accounts that sign in with Google, Apple or
@@ -174,7 +178,6 @@ changes as soon as the file is saved.
 
 These were in 0.7.x and are planned, but are not in 0.9.0:
 
-- the track downloader
 - the CSS and JavaScript editor (a theme file covers CSS for now)
 - proxy settings
 - the Gruvbox theme
@@ -230,7 +233,11 @@ job.
 
 ### SoundCloud keeps blocking you: reset your profile
 
-Try this first, from inside the app: **Settings → Advanced → Clear cache and site data**. It signs
+If you turned the **Downloader** on, turn it off first, in **Settings → Plugins**. It asks
+SoundCloud for each track you download in a way SoundCloud's own page does not, and it stops by
+itself if SoundCloud's bot check refuses it.
+
+Then try this, from inside the app: **Settings → Advanced → Clear cache and site data**. It signs
 you out and removes the cookies, stored data and cached files SoundCloud keeps on your computer,
 which is most of what deleting the profile folder does, but keeps your settings, plugins, Last.fm
 connection and Widevine. Then sign in again.
@@ -266,12 +273,15 @@ and choose Settings.
 
 **Is it safe for my SoundCloud account?** BetterSoundCloud is SoundCloud's own website in a
 window. It presents itself to SoundCloud as the Chromium browser it is built on, with nothing
-faked, and it never clicks or types on SoundCloud's page for you.
+faked, and it never clicks or types on SoundCloud's page for you. The one exception is the
+Downloader plugin, off unless you turn it on: the requests it makes for a track are not the ones
+SoundCloud's page makes. If SoundCloud starts blocking you, turn it off.
 
 **What does it connect to?** SoundCloud, and whatever SoundCloud's page itself loads. Besides
 that: Google, to download Widevine on the first start and keep it up to date; GitHub, to check for new versions,
 unless you turn that off; LRCLIB, only while the lyrics are open; the Discord app on your own
-computer, while Rich Presence is on; and Last.fm, if you turn its plugin on. There are no
+computer, while Rich Presence is on; Last.fm, if you turn its plugin on; and, if you turn the
+Downloader on, SoundCloud's own API and audio servers each time you press download. There are no
 analytics.
 
 **I found a bug, or have an idea.** Please

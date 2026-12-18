@@ -25,6 +25,7 @@ type FromMain =
   | { type: 'audio'; status: AudioStatus }
   | { type: 'settings'; values: Record<string, boolean | string> }
   | { type: 'action'; id: string }
+  | { type: 'download' }
   | { type: 'stop' }
 
 const port = process.parentPort
@@ -81,6 +82,9 @@ port.on('message', (event: { data: FromMain }) => {
       return
     case 'action':
       running?.action(message.id)
+      return
+    case 'download':
+      running?.download()
       return
     case 'stop':
       void stop()

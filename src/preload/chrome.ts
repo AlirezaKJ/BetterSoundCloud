@@ -32,6 +32,7 @@ import type {
   VisualLook,
   VisualViewState
 } from '@shared/visualizer'
+import type { DownloadButtonState } from '@shared/downloads'
 
 /**
  * Preload for OUR OWN chrome (header, settings, the overlays, the right-click menu). This
@@ -168,7 +169,11 @@ const api: ChromeApi = {
   toggleVisualView: () => ipcRenderer.send(CH.visualViewToggle),
   closeVisualView: () => ipcRenderer.send(CH.visualViewClose),
   reportVisualViewLook: (look: VisualLook) => ipcRenderer.send(CH.visualViewLook, look),
-  onVisualViewState: (cb: (state: VisualViewState) => void) => subscribe(CH.visualViewState, cb)
+  onVisualViewState: (cb: (state: VisualViewState) => void) =>
+    subscribe(CH.visualViewState, cb),
+  downloadPlaying: () => ipcRenderer.send(CH.downloadPress),
+  onDownloadButton: (cb: (state: DownloadButtonState) => void) =>
+    subscribe(CH.downloadButtonState, cb)
 }
 
 contextBridge.exposeInMainWorld('bsc', api)

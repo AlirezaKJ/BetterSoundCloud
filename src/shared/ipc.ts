@@ -16,6 +16,7 @@ import type { LyricsState } from './lyrics'
 import type { UpdateAction, UpdateStatus } from './updates'
 import type { AudioConfig, AudioReport } from './audio'
 import type { VisualFrame, VisualizerConfig, VisualLook, VisualViewState } from './visualizer'
+import type { DownloadButtonState } from './downloads'
 import type { GlassStatus } from './glass'
 import type { ShortcutStatus } from './shortcuts'
 
@@ -168,6 +169,10 @@ export const CH = {
   visualViewClose: 'visualizer:view-close',
   visualViewLook: 'visualizer:view-look',
   visualViewState: 'visualizer:view-state',
+  // The player bar's Download button: the player-bar view -> main, a press; main -> that view,
+  // whether a plugin offers it and whether a press is being answered.
+  downloadPress: 'downloads:press',
+  downloadButtonState: 'downloads:button-state',
   // main -> the Visualizer behind the page: move MilkDrop on (+1) or back (-1) a preset, from its
   // shortcuts or the right-click menu.
   visualBackdropStep: 'visualizer:backdrop-step',
@@ -476,4 +481,8 @@ export type ChromeApi = {
    * chose a look for it) and whether it is open. On their load and on every change.
    */
   onVisualViewState(cb: (state: VisualViewState) => void): () => void
+  /** The player bar's Download button: the plugin offering it saves what is playing. */
+  downloadPlaying(): void
+  /** Whether a plugin offers the Download button, and whether it is busy. The player bar only. */
+  onDownloadButton(cb: (state: DownloadButtonState) => void): () => void
 }

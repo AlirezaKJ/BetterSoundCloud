@@ -4,6 +4,16 @@ Each version's entry is also its release notes on GitHub.
 
 ## Next (not released yet)
 
+- **The track downloader is back** (Settings → Plugins → Downloader). Turned on, it puts a
+  download button in the play bar, which saves what's playing to your Downloads folder, as MP3
+  where SoundCloud offers it and AAC (`.m4a`) otherwise; a notification says it's saved, and
+  clicking it shows the file. **Change folder…** under the plugin picks another folder to save
+  to. Unlike 0.7.x's, a title with `/`, `:` or `?` in it saves fine, a failed download says why
+  instead of staying on "Started downloading", and "Saved" means the whole file is written.
+  Tracks protected by DRM and 30-second previews can't be saved, and it says so. It's off until
+  you turn it on, and **if SoundCloud starts blocking you, turn it off**: it asks SoundCloud for a
+  track in a way SoundCloud's own page doesn't, and stops asking by itself if SoundCloud's bot
+  check refuses it. By @ApOTaG in [#133](https://github.com/AlirezaKJ/BetterSoundCloud/pull/133).
 - **Play, pause, skip and change the volume in the full-screen showcase**: buttons at the bottom
   that show when you move the pointer, or Space, ← / →, − / + and M. The volume is
   BetterSoundCloud's own, as with the volume shortcuts. By @Jeter361 in
@@ -39,8 +49,9 @@ Each version's entry is also its release notes on GitHub.
 To @Jeter361, whose pull requests brought cookies.txt files to the browser sign-in import
 ([#130](https://github.com/AlirezaKJ/BetterSoundCloud/pull/130)), ended the endless sign-out
 reload ([#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129)) and put the visualizer
-behind the page ([#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131)); and to
-@nosoulvalentine, whose report of Last.fm no longer saving plays
+behind the page ([#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131)); to @ApOTaG,
+who brought back the track downloader
+([#133](https://github.com/AlirezaKJ/BetterSoundCloud/pull/133)); and to @nosoulvalentine, whose report of Last.fm no longer saving plays
 ([#132](https://github.com/AlirezaKJ/BetterSoundCloud/issues/132)) led to its cause.
 
 ## 0.9.0 (2026-11-16)

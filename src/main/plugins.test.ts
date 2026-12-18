@@ -41,12 +41,31 @@ const mocks = vi.hoisted(() => ({
   children: [] as FakeChild[],
   secrets: new Map<string, string>(),
   openInBrowser: vi.fn(),
-  openPath: vi.fn()
+  openPath: vi.fn(),
+  showItemInFolder: vi.fn(),
+  saveDownload: vi.fn(),
+  showOpenDialog: vi.fn(),
+  notifications: [] as { title: string; body: string; click: (() => void) | null }[]
 }))
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/unused' },
-  shell: { openPath: mocks.openPath },
+  net: { fetch: vi.fn() },
+  dialog: { showOpenDialog: mocks.showOpenDialog },
+  nativeImage: { createFromPath: () => ({}) },
+  Notification: class {
+    static isSupported = () => true
+    entry: { title: string; body: string; click: (() => void) | null }
+    constructor(options: { title: string; body: string }) {
+      this.entry = { title: options.title, body: options.body, click: null }
+      mocks.notifications.push(this.entry)
+    }
+    on(_event: string, click: () => void) {
+      this.entry.click = click
+    }
+    show() {}
+  },
+  shell: { openPath: mocks.openPath, showItemInFolder: mocks.showItemInFolder },
   utilityProcess: {
     fork: vi.fn(() => {
       const child = new FakeChild()
@@ -62,6 +81,7 @@ vi.mock('./secrets', () => ({
   deleteSecret: (ns: string, key: string) => mocks.secrets.delete(`${ns}/${key}`)
 }))
 vi.mock('./session', () => ({ openInBrowser: mocks.openInBrowser }))
+vi.mock('./downloads', () => ({ saveDownload: mocks.saveDownload }))
 vi.mock('./visualizer', () => ({
   setVisualizer: mocks.setVisualizer,
   clearVisualizer: mocks.clearVisualizer,
@@ -468,6 +488,112 @@ describe('shaping the sound', () => {
       ok: false
     })
     expect(mocks.setVisualizer).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves a download into the Downloads folder, and shows only what the plugin saved', async () => {
+    writePlugin(join(root, 'bundled', 'saver'), {
+      id: 'saver',
+      name: 'Saver',
+      version: '1.0.0',
+      permissions: ['downloads', 'network:cdn.example']
+    })
+    const service = await load()
+    service.setPluginEnabled('saver', true)
+    host().emit('message', { type: 'started' })
+    mocks.saveDownload.mockResolvedValue('a.mp3')
+    const request = { name: 'a', extension: 'mp3', urls: ['https://cdn.example/1'] }
+
+    expect(await call('downloads.save', [request], 1)).toMatchObject({
+      ok: true,
+      value: { file: 'a.mp3' }
+    })
+    expect(mocks.saveDownload).toHaveBeenCalledWith('/unused', request, expect.any(Function))
+    expect(await call('downloads.save', [{ ...request, extension: 'exe' }], 2)).toMatchObject({
+      ok: false
+    })
+    expect(await call('downloads.show', ['a.mp3'], 3)).toMatchObject({ ok: true })
+    expect(mocks.showItemInFolder).toHaveBeenCalledWith(join('/unused', 'a.mp3'))
+    expect(await call('downloads.show', ['secret.txt'], 4)).toMatchObject({
+      ok: false,
+      error: 'bsc.downloads.show shows only a file this plugin saved'
+    })
+    expect(mocks.showItemInFolder).toHaveBeenCalledTimes(1)
+    // "Saved", and a click shows the file.
+    expect(mocks.notifications.at(-1)?.title).toBe('Saved')
+    mocks.notifications.at(-1)?.click?.()
+    expect(mocks.showItemInFolder).toHaveBeenCalledTimes(2)
+
+    // A long title's file is found too: saved names run past the 100 characters of a storage key.
+    const long = `${'x'.repeat(120)} (2).mp3`
+    mocks.saveDownload.mockResolvedValue(long)
+    await call('downloads.save', [request], 5)
+    expect(await call('downloads.show', [long], 6)).toMatchObject({ ok: true })
+    expect(mocks.showItemInFolder).toHaveBeenLastCalledWith(join('/unused', long))
+  })
+
+  it('saves into the folder the user picked, and only one the user picked', async () => {
+    writePlugin(join(root, 'bundled', 'saver'), {
+      id: 'saver',
+      name: 'Saver',
+      version: '1.0.0',
+      permissions: ['downloads', 'network:cdn.example']
+    })
+    const service = await load()
+    service.setPluginEnabled('saver', true)
+    host().emit('message', { type: 'started' })
+    const music = join(root, 'Music')
+
+    expect(await call('downloads.folder', [], 1)).toMatchObject({ value: '/unused' })
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
+    expect(await call('downloads.chooseFolder', [], 2)).toMatchObject({ ok: true, value: null })
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [music] })
+    expect(await call('downloads.chooseFolder', ['C:\\Windows'], 3)).toMatchObject({
+      value: music
+    })
+    expect(await call('downloads.folder', [], 4)).toMatchObject({ value: music })
+
+    mocks.saveDownload.mockResolvedValue('a.mp3')
+    const request = { name: 'a', extension: 'mp3', urls: ['https://cdn.example/1'] }
+    await call('downloads.save', [request], 5)
+    expect(mocks.saveDownload).toHaveBeenLastCalledWith(music, request, expect.any(Function))
+  })
+
+  it('shows the Download button while a plugin offers it, and says when a press fails', async () => {
+    writePlugin(join(root, 'bundled', 'saver'), {
+      id: 'saver',
+      name: 'Saver',
+      version: '1.0.0',
+      permissions: ['downloads']
+    })
+    const service = await load()
+    service.setPluginEnabled('saver', true)
+    host().emit('message', { type: 'started' })
+    const states: unknown[] = []
+    service.onDownloadButtonChange((state) => states.push(state))
+
+    expect(await call('downloads.offer', [true], 1)).toMatchObject({ ok: true })
+    expect(service.getDownloadButton()).toEqual({ available: true, busy: false })
+
+    // An answer nobody pressed for puts nothing on screen.
+    const unasked = mocks.notifications.length
+    expect(await call('downloads.done', ['Look at me'], 2)).toMatchObject({ ok: true })
+    expect(mocks.notifications).toHaveLength(unasked)
+
+    service.pressDownload()
+    service.pressDownload() // busy: one press at a time
+    expect(host().sent('download')).toHaveLength(1)
+    expect(service.getDownloadButton()).toEqual({ available: true, busy: true })
+
+    const before = mocks.notifications.length
+    expect(await call('downloads.done', ['DRM'], 3)).toMatchObject({ ok: true })
+    expect(service.getDownloadButton()).toEqual({ available: true, busy: false })
+    expect(mocks.notifications.slice(before)).toMatchObject([
+      { title: 'Couldn’t download this track', body: 'DRM' }
+    ])
+
+    service.setPluginEnabled('saver', false)
+    expect(service.getDownloadButton()).toEqual({ available: false, busy: false })
+    expect(states.at(-1)).toEqual({ available: false, busy: false })
   })
 
   it('takes a plugin’s filters and visualizer away when it is turned off, and when it crashes', async () => {

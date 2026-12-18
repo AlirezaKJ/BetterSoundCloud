@@ -116,6 +116,7 @@ describe('readManifest', () => {
 describe('permissions', () => {
   it('parses each kind, and rejects hosts that are not plain hostnames', () => {
     expect(parsePermission('nowPlaying')).toEqual({ kind: 'nowPlaying' })
+    expect(parsePermission('downloads')).toEqual({ kind: 'downloads' })
     expect(parsePermission('network:WS.Audioscrobbler.com')).toEqual({
       kind: 'network',
       host: 'ws.audioscrobbler.com'
@@ -134,6 +135,9 @@ describe('permissions', () => {
 
   it('reads each permission as a plain sentence for the person deciding', () => {
     expect(describePermission({ kind: 'nowPlaying' })).toBe('See what you’re playing')
+    expect(describePermission({ kind: 'downloads' })).toBe(
+      'Save files to your Downloads folder'
+    )
     expect(describePermission({ kind: 'network', host: 'ws.audioscrobbler.com' })).toBe(
       'Connect to ws.audioscrobbler.com'
     )
@@ -175,6 +179,35 @@ describe('callAllowed', () => {
     expect(callAllowed('openInBrowser', ['http://www.last.fm/'], granted)).toBe(false)
     expect(callAllowed('openInBrowser', ['https://user:pw@www.last.fm/'], granted)).toBe(false)
     expect(callAllowed('openInBrowser', [42], granted)).toBe(false)
+  })
+
+  it('saves a file only with `downloads`, and only from hosts the plugin may fetch from', () => {
+    const downloader = ['downloads', 'network:cf-hls-media.sndcdn.com']
+    const from = (...urls: unknown[]) => [{ name: 'x', extension: 'mp3', urls }]
+    expect(
+      callAllowed('downloads.save', from('https://cf-hls-media.sndcdn.com/a'), downloader)
+    ).toBe(true)
+    expect(
+      callAllowed('downloads.save', from('https://cf-hls-media.sndcdn.com/a'), [
+        'network:cf-hls-media.sndcdn.com'
+      ])
+    ).toBe(false)
+    expect(
+      callAllowed(
+        'downloads.save',
+        from('https://cf-hls-media.sndcdn.com/a', 'https://evil.example/b'),
+        downloader
+      )
+    ).toBe(false)
+    expect(
+      callAllowed('downloads.save', from('http://cf-hls-media.sndcdn.com/a'), downloader)
+    ).toBe(false)
+    expect(callAllowed('downloads.save', from(), downloader)).toBe(false)
+    expect(callAllowed('downloads.save', ['nope'], downloader)).toBe(false)
+    expect(callAllowed('downloads.show', ['x.mp3'], downloader)).toBe(true)
+    expect(callAllowed('downloads.show', ['x.mp3'], granted)).toBe(false)
+    expect(callAllowed('downloads.chooseFolder', [], downloader)).toBe(true)
+    expect(callAllowed('downloads.chooseFolder', [], granted)).toBe(false)
   })
 })
 

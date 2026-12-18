@@ -28,6 +28,7 @@ import {
   setTrackLoaded,
   setAudioStopped,
   setVisualViewAvailable,
+  setDownloadButton,
   setVisualBackdropWanted,
   stepBackdropPreset,
   likeBackdropPreset,
@@ -153,10 +154,13 @@ import {
 import { isUpdateAction } from '@shared/updates'
 import type { UpdateStatus } from '@shared/updates'
 import {
+  getDownloadButton,
   listPlugins,
+  onDownloadButtonChange,
   onPluginsChange,
   openPluginsFolder,
   pluginViews,
+  pressDownload,
   runPluginAction,
   setPluginEnabled,
   setPluginSetting,
@@ -550,6 +554,7 @@ function showMainWindow(): void {
     setTrackLoaded(next, getNowPlaying() !== null)
     setVisualStrip(next, getVisualizer().strip !== null)
     setVisualViewAvailable(next, getVisualizer().view !== null)
+    setDownloadButton(next, getDownloadButton())
     if (isDev) checkPageLanguages(next.header, browserIdentity().languages)
     next.window.on('close', (event) => {
       if (quitting || !keepsRunningWhenClosed()) return
@@ -1027,6 +1032,10 @@ function registerIpc(): void {
     if (shell && (fromChrome(e) || e.sender === shell.player?.webContents))
       toggleVisualView(shell)
   })
+  /** The player bar's Download button; the plugin offering it does the work (main/plugins.ts). */
+  ipcMain.on(CH.downloadPress, (e) => {
+    if (shell && e.sender === shell.player?.webContents) pressDownload()
+  })
   ipcMain.on(CH.visualViewClose, (e) => {
     if (shell && fromVisualView(e)) closeVisualView(shell)
   })
@@ -1088,6 +1097,9 @@ function registerIpc(): void {
   // The strip's band goes while the engine has stepped aside: it would have nothing to draw.
   onAudioStatusChange((status) => {
     if (shell) setAudioStopped(shell, status.state === 'stopped')
+  })
+  onDownloadButtonChange((state) => {
+    if (shell) setDownloadButton(shell, state)
   })
   onVisualizerChange((config) => {
     if (!shell) return

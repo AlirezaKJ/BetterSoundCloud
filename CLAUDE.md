@@ -186,6 +186,7 @@ docs/           TODO.md (the backlog), DESIGN.md (design system), PRODUCT.md, CU
 | `main/plugins.ts`                  | The plugin service: finds plugins, records approvals, runs each in its own process, answers its calls (§16)                                                        |
 | `main/plugin-host.ts`              | The entry point of a plugin's own utility process: relays messages, makes its https requests                                                                       |
 | `main/plugin-sandbox.ts`           | `runPlugin()`: the `vm` context and the `bsc` API. No Electron, so it is tested directly                                                                           |
+| `main/downloads.ts`                | `saveDownload()`: a plugin's `bsc.downloads.save`, every part into a `.part` file, renamed only once all is written (§16)                                          |
 | `main/secrets.ts`                  | `safeStorage`-encrypted secrets, namespaced; refuses where there is no real encryption                                                                             |
 | `main/json-file.ts`                | Crash-safe JSON files in the profile: write to a temp file, then rename                                                                                            |
 | `main/env.ts`                      | `isDev`                                                                                                                                                            |
@@ -220,6 +221,7 @@ docs/           TODO.md (the backlog), DESIGN.md (design system), PRODUCT.md, CU
 | `shared/themes.ts`          | `ThemeSummary`, `parseThemeMetadata()`, `splitThemeTargets()`, `chromeCssFor()`, `contentCssOf()`, `coverCss()`                                                                      |
 | `shared/identity.ts`        | `Identity`, `buildUserAgent()`, `leaksAppIdentity()`, `pageLanguages()`, `acceptLanguages()`                                                                                         |
 | `shared/plugins.ts`         | `readManifest()`, permissions, `readHostMessage()`, `callAllowed()`, `PluginView`                                                                                                    |
+| `shared/downloads.ts`       | `readDownloadRequest()`, `safeFileName()` (no Windows-forbidden characters, paths or device names), `numberedFileName()`                                                             |
 | `shared/plugin-api.ts`      | `PluginApi`: the `bsc` object a plugin gets. The contract, for code and for docs                                                                                                     |
 | `shared/updates.ts`         | `installKind()`, `updateReach()`, `UpdateStatus`, `describeUpdateStatus()` (every word of the update line), `readUpdateError()`                                                      |
 
@@ -366,6 +368,8 @@ views:
 | `closeVisualView`                                           | send           | the view of its own only                                                                                                      |
 | `reportVisualViewLook`                                      | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                         |
 | `onVisualViewState`                                         | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                                       |
+| `downloadPlaying`                                           | send           | the player view only; to the plugin offering Download (`pressDownload`, main/plugins.ts)                                      |
+| `onDownloadButton`                                          | subscribe      | pushed to the player view: whether a plugin offers Download, and whether a press is being answered                            |
 | `pageStatusAction`                                          | send           | the status view only; re-checked against `shell.pageStatus`                                                                   |
 | `onPageStatus`                                              | subscribe      | pushed to the status view (on its load and on every change)                                                                   |
 | `listPlugins`, `setPluginEnabled`, `setPluginSetting`       | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                 |
@@ -832,7 +836,8 @@ context menu have the shortcut; embedded and player do not).
   local pipe, so the bytes on the wire are tested as sent.
 - Plugins are tested three ways: `plugin-sandbox.test.ts` runs small scripts in the real sandbox;
   `lastfm-plugin.test.ts` runs the shipped Last.fm plugin against a fake Last.fm, and
-  `equaliser-plugin.test.ts`, `pitch-plugin.test.ts` and `visualizer-plugin.test.ts` (with
+  `downloader-plugin.test.ts` the Downloader against a fake SoundCloud (with `downloads.test.ts`
+  for main's side), `equaliser-plugin.test.ts`, `pitch-plugin.test.ts` and `visualizer-plugin.test.ts` (with
   `visualizer.test.ts` for main's side, and `milkdrop-presets.test.ts` for the MilkDrop presets
   shipped: WebAssembly only, pinned, licensed) the
   Equaliser, Pitch and the Visualizer against a fake engine; `plugins.test.ts`
@@ -941,7 +946,7 @@ Rules that hold this together:
 - **A plugin from the user's folder asks before it turns on** (an inline confirmation in its row,
   listing its permissions). A user plugin may not reuse a built-in's id.
 - **Settings lists the built-ins in `BUNDLED_ORDER`** (plugins.ts): Last.fm, the Equaliser, Pitch,
-  the Visualizer.
+  the Visualizer, the Downloader.
   A new built-in goes into that list, or it lands after them alphabetically. The user's plugins
   come after every built-in.
 - **The `audio` permission shapes the sound, never the page.** A plugin hands `bsc.audio.set` a
@@ -957,6 +962,35 @@ Rules that hold this together:
   cleared whenever it stops, however it stops (`clearAudio` and `clearVisualizer`, from `stop`
   and `exited` in plugins.ts). A built-in plugin's row does not list `audio` (its description says it); a plugin
   from the user's folder lists it like any other permission (`view()` in plugins.ts).
+- **The `downloads` permission saves files, never reaches further.** `bsc.downloads.save` hands
+  main a name, `mp3` or `m4a`, and https addresses; `callAllowed` lets it through only when every
+  address's host is one of the plugin's `network:` hosts, and main fetches them with `net.fetch`
+  into the system's Downloads folder (`main/downloads.ts`): a safe name, never overwriting, nothing
+  left behind on failure. **Without cookies** (`credentials: 'omit'`): main's `net.fetch` is the
+  content view's session, and the parts once carried its cookies along (measured 2026-12-18).
+  `bsc.downloads.show` reveals only files that plugin saved this run.
+  Where files go is the user's: `bsc.downloads.chooseFolder` opens main's folder picker and main
+  keeps the answer in `<userData>/download-folders.json` (never the plugin's own storage, which
+  the plugin can write), else Downloads. `bsc.downloads.onRequest` offers a Download button first among the player-bar buttons
+  (`setDownloadButton` in window.ts widens the reservation by 34px, like the Visualizer's); a
+  press goes to that plugin, the button is busy until it answers (`downloads.done`), and main
+  shows a system notification: "Saved" with the file's name (a click shows the file) or the
+  plugin's error. Main shows that error only while a press is being answered, so no plugin can
+  put a notification up unasked. The offer ends when the plugin stops, however it stops. The
+  Downloader (resources/plugins/downloader) is its one user: SoundCloud's `client_id` read from
+  its scripts, `/resolve`, MP3 over HLS else AAC over HLS, refusing DRM and previews. In the
+  plugin's process and main, never a renderer: v0.7.x's renderer requests all died on CORS.
+- **The Downloader is the one exception to §10's parity, and it is a switch.** Its API requests
+  are not how SoundCloud's page asks (no cookies, a client id read from SoundCloud's scripts,
+  `sec-fetch-site: none`; measured 2026-12-18), from the listener's IP. The maintainer accepted
+  that (2026-12-18) on one condition: it can be turned off, so it stays off by default and sends
+  nothing until a press. Keep its requests few: the client id is kept between runs
+  (`bsc.storage`), and once SoundCloud's bot check refuses one (an answer naming
+  `captcha-delivery.com`), it asks nothing more until it is turned off and on, and its line says
+  to turn it off if SoundCloud starts blocking the listener. Its description, the README's
+  troubleshooting and the CHANGELOG say so too. Its replacement, which asks the API nothing and
+  reuses the playlist SoundCloud's own player fetched, is in docs/TODO.md. No other feature may
+  call SoundCloud's API from outside its page.
 - **No plugin code runs in SoundCloud's page.** The `page` permission exists so such plugins can
   be listed honestly ("can't be turned on"), not so they can run. It waits on the Milestone 1
   baseline, and when it comes it follows §7.

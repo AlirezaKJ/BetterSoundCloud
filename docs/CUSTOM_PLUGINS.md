@@ -103,9 +103,24 @@ Pitch plugin (`resources/plugins/pitch/`) hands to `bsc.audio.setPitch`.
 | `browser:<host>` | Open `<host>` in your browser            | `bsc.openInBrowser` for `https://<host>/…`        |
 | `secrets`        | Keep secrets on this computer, encrypted | `bsc.secrets`                                     |
 | `audio`          | Change how SoundCloud sounds             | `bsc.audio`                                       |
+| `downloads`      | Save files to your Downloads folder      | `bsc.downloads`, from hosts listed as `network:`  |
 | `page`           | Run code inside SoundCloud’s page        | **Nothing yet** — see below                       |
 
 Hosts are exact: `network:api.example.com` does not cover `www.example.com`. No wildcards.
+
+**`downloads` saves, it does not reach further.** Main fetches the addresses you give
+`bsc.downloads.save` into the Downloads folder, or the folder the user picked for your plugin
+(`bsc.downloads.chooseFolder`), and every address must be on a host your plugin lists as
+`network:<host>`. Main sends no cookies with them, so an address that needs the user's
+SoundCloud sign-in will not work. The file is audio only (`mp3` or `m4a`), its name is made safe
+for every system, a file already there is never overwritten, and nothing is left behind when a
+part fails. The bundled Downloader (`resources/plugins/downloader/`) is the example.
+
+**Ask SoundCloud as little as you can.** Requests from a plugin's `bsc.fetch` carry no cookies
+and are not shaped like those SoundCloud's own page makes, and they come from the user's own IP.
+SoundCloud's bot check can count them against the user's sign-in. Make no request until the user
+asks for one, keep what you can (`bsc.storage`), and stop once you are refused, as the
+Downloader does.
 
 **When a plugin of yours is turned on**, Settings lists its permissions and asks first. Built-in
 plugins list theirs on their row without asking (all but `audio`, which their descriptions
@@ -205,6 +220,11 @@ The full, typed contract is `src/shared/plugin-api.ts`.
 | `bsc.audio.visualize(config)`               | `audio`          | Have the app draw what is heard: `{ showcase: 'bars' \| 'ring' \| 'wave' \| 'off', strip: 'bars' \| 'wave' \| 'off', view: 'bars' \| 'wave' \| 'off' }`, or `null`. A place left out shows nothing. Resolves to `{ reducedMotion }`; `true` means nothing is drawn |
 | `bsc.audio.onStatus(fn)`                    | `audio`          | The engine's `{ state: 'off' \| 'starting' \| 'running' \| 'stopped', message }`, now and on every change. `message` says why it stopped, for your status line                                                                                                     |
 | `bsc.audio.graphicEqualiser(bands, gains)`  | `audio`          | Filters for a graphic equaliser, tuned so the sound passes through each band's gain. Pure                                                                                                                                                                          |
+| `bsc.downloads.save(request)`               | `downloads`      | `{ name, extension, urls }`: fetch `urls` in order into one file in the Downloads folder, `extension` `mp3` or `m4a`. Resolves to `{ file }`, the name it was saved under, once it is all written; rejects, leaving nothing, if a part fails                       |
+| `bsc.downloads.folder()`                    | `downloads`      | Where `save` writes: the folder the user chose for your plugin, else Downloads                                                                                                                                                                                     |
+| `bsc.downloads.chooseFolder()`              | `downloads`      | Let the user pick another folder in the system's picker. Resolves with it, or `null` when they cancel. Your plugin cannot name one itself                                                                                                                          |
+| `bsc.downloads.onRequest(fn)`               | `downloads`      | Offer a Download button in SoundCloud's player bar while `fn` listens. A press calls `fn`; the button is busy until its promise settles, and a rejection's message is shown in a notification. `save` already announces a saved file                               |
+| `bsc.downloads.show(file)`                  | `downloads`      | Show a file your plugin saved during this run in the system's file manager                                                                                                                                                                                         |
 
 A track (`NowPlaying`) is `{ title, artist, url, artwork, elapsed, duration, playing, liked }`:
 `artist` is the uploader, `url` the track page, `artwork` a 500×500 image, `elapsed` and

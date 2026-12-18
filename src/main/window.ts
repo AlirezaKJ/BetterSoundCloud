@@ -39,6 +39,7 @@ import type { Identity } from '@shared/identity'
 import type { ContextMenuRequest } from '@shared/context-menu'
 import { CH } from '@shared/ipc'
 import type { NavState, WindowState } from '@shared/ipc'
+import type { DownloadButtonState } from '@shared/downloads'
 
 export const HEADER_HEIGHT = 32
 
@@ -136,6 +137,8 @@ export type Shell = {
   visualView: WebContentsView | null
   /** Whether the view of its own can be opened: its player-bar button shows exactly then. */
   visualViewAvailable: boolean
+  /** The player bar's Download button: shown while a plugin offers it (main/plugins.ts). */
+  downloadButton: DownloadButtonState
   /**
    * The Visualizer behind SoundCloud's page (§22, "Behind the page"): MilkDrop's light, its black
    * taken out, under the page that Glass makes see-through. The bottom view of the window, so the
@@ -289,12 +292,19 @@ const PLAY_CONTROLS_HEIGHT = 48
 export const VISUAL_STRIP_HEIGHT = 40
 /** The player-bar buttons: two of them, lyrics and the showcase. */
 const PLAYER_BUTTONS_WIDTH = 92
-/** A third, the Visualizer's view of its own, while it can be opened: a 30px button and its gap. */
+/**
+ * One more, the Visualizer's view of its own while it can be opened, or Download while a plugin
+ * offers it: a 30px button and its gap.
+ */
 const PLAYER_BUTTON_STEP = 34
 
 /** The player-bar buttons' width now, which the reservation in SoundCloud's bar must match. */
 function playerButtonsWidth(shell: Shell): number {
-  return PLAYER_BUTTONS_WIDTH + (shell.visualViewAvailable ? PLAYER_BUTTON_STEP : 0)
+  return (
+    PLAYER_BUTTONS_WIDTH +
+    (shell.visualViewAvailable ? PLAYER_BUTTON_STEP : 0) +
+    (shell.downloadButton.available ? PLAYER_BUTTON_STEP : 0)
+  )
 }
 
 export function createShell(identity: Identity): Shell {
@@ -376,6 +386,7 @@ export function createShell(identity: Identity): Shell {
     lyrics: null,
     visualView: null,
     visualViewAvailable: false,
+    downloadButton: { available: false, busy: false },
     visualBackdrop: null,
     visualBackdropWanted: false,
     visualBackdropDrawn: false,
@@ -1312,6 +1323,7 @@ function setPlayerButtons(shell: Shell, enabled: boolean): void {
   view.webContents.once('did-finish-load', () => {
     sendLyricsShown(shell)
     sendVisualViewState(shell)
+    sendDownloadButton(shell)
   })
 
   void view.webContents.loadURL(rendererUrl('player'))
@@ -1614,6 +1626,27 @@ export function setVisualViewAvailable(shell: Shell, available: boolean): void {
   void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
   shell.layout()
   sendVisualViewState(shell)
+}
+
+/**
+ * Whether the player bar shows Download, and whether it is busy. Its coming and going changes the
+ * buttons' reserved width, like the Visualizer's button.
+ */
+export function setDownloadButton(shell: Shell, state: DownloadButtonState): void {
+  const widthChanged = state.available !== shell.downloadButton.available
+  shell.downloadButton = { ...state }
+  if (widthChanged) {
+    void applyContentCss(shell, shell.fullWidthLayout, shell.theme)
+    shell.layout()
+  }
+  sendDownloadButton(shell)
+}
+
+function sendDownloadButton(shell: Shell): void {
+  const view = shell.player
+  if (view && !view.webContents.isDestroyed()) {
+    view.webContents.send(CH.downloadButtonState, shell.downloadButton)
+  }
 }
 
 /** Under SoundCloud's header, above its play bar, beside the lyrics pane while that is open. */
