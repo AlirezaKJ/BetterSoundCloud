@@ -110,49 +110,47 @@ function apply(values) {
   showStatus()
 }
 
-/** Where it shows, in words: "in the full-screen view, above the player and in its own view". */
-function placesWords() {
+/**
+ * Where it shows, in words: "in the full-screen view, above the player, and in its own view". The
+ * commas and the "and" are the language's own (Intl.ListFormat).
+ *
+ * @param {PluginApi} bsc
+ */
+function placesWords(bsc) {
   const places = []
-  if (looks.showcase !== 'off') places.push('in the full-screen view')
-  if (looks.strip !== 'off') places.push('above the player')
-  if (looks.view !== 'off') places.push('in its own view')
-  if (looks.backdrop !== 'off') places.push('behind the page')
-  const last = places.pop()
-  if (!last) return ''
-  return places.length > 0 ? `${places.join(', ')} and ${last}` : last
+  if (looks.showcase !== 'off') places.push(bsc.t('status.place.showcase'))
+  if (looks.strip !== 'off') places.push(bsc.t('status.place.strip'))
+  if (looks.view !== 'off') places.push(bsc.t('status.place.view'))
+  if (looks.backdrop !== 'off') places.push(bsc.t('status.place.backdrop'))
+  return new Intl.ListFormat(bsc.language).format(places)
 }
 
-/** The line under the plugin in settings. */
+/** The line under the plugin in settings, in the user's language (`bsc.t`). */
 function showStatus() {
   if (!api) return
-  const where = placesWords()
-  if (!where) {
-    api.status.set({ lead: 'Nothing chosen', detail: 'Choose a look below to see one.' })
+  const { t } = api
+  const places = placesWords(api)
+  if (!places) {
+    api.status.set({ lead: t('status.nothing.state'), detail: t('status.nothing.rest') })
     return
   }
   if (reducedMotion) {
-    api.status.set({
-      lead: 'Hidden',
-      detail: 'Your system asks for reduced motion, and a visualizer is nothing but motion.'
-    })
+    api.status.set({ lead: t('status.hidden.state'), detail: t('status.hidden.rest') })
     return
   }
   // The engine also runs for the Equaliser and Pitch, so "running" is not "drawing": the line says
   // where it shows rather than claiming it is on screen.
   if (engine.state === 'stopped') {
-    api.status.set({ lead: 'Not working', problem: engine.message })
+    // The engine's reason comes from the app, in the user's language already.
+    api.status.set({ lead: t('status.stopped'), problem: engine.message })
     return
   }
+  const on = { lead: t('status.on.state'), detail: t('status.on.rest', { places }) }
   const wantsMilkdrop =
     looks.showcase === 'milkdrop' || looks.view === 'milkdrop' || looks.backdrop === 'milkdrop'
   if (wantsMilkdrop && !milkdrop) {
-    api.status.set({
-      lead: 'On',
-      detail: `It shows ${where} while music plays.`,
-      problem:
-        'MilkDrop needs hardware acceleration (Settings → Advanced), so Bars show in its place, and nothing behind the page.'
-    })
+    api.status.set({ ...on, problem: t('status.noMilkdrop') })
     return
   }
-  api.status.set({ lead: 'On', detail: `It shows ${where} while music plays.` })
+  api.status.set(on)
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { fade } from 'svelte/transition'
+  import { t } from '@shared/language'
   import { lyricClock } from '@shared/lyric-clock'
   import { formatClock, volumeLabel } from '@shared/showcase'
   import type {
@@ -258,7 +259,7 @@
 <main
   class="showcase"
   class:idle={!chromeShown}
-  aria-label="Showcase"
+  aria-label={t('showcase.name')}
   style:--backdrop={inks.backdrop}
   style:--ink={inks.ink}
   style:--muted={inks.muted}
@@ -299,33 +300,39 @@
 
     <div class="notes" bind:this={notes} data-bsc-showcase-notes>
       {#if playing}
-        <h1>{playing.title || 'Untitled track'}</h1>
-        {#if playing.artist}<p class="artist">{playing.artist}</p>{/if}
+        <h1><bdi>{playing.title || t('showcase.untitled')}</bdi></h1>
+        {#if playing.artist}<p class="artist"><bdi>{playing.artist}</bdi></p>{/if}
 
         <div class="time">
           {#if duration > 0}
             <div
               class="progress"
+              dir="ltr"
               role="progressbar"
-              aria-label="Played"
+              aria-label={t('showcase.played')}
               aria-valuemin={0}
               aria-valuemax={duration}
               aria-valuenow={elapsed}
-              aria-valuetext={`${formatClock(elapsed)} of ${formatClock(duration)}`}
+              aria-valuetext={t('showcase.playedOf', {
+                played: formatClock(elapsed),
+                length: formatClock(duration)
+              })}
             >
               <span class="fill" class:gliding style:transform={`scaleX(${fraction})`}></span>
             </div>
           {/if}
           <p class="clock">
-            {#if !playing.playing}<span class="paused">Paused</span>{/if}
-            {formatClock(elapsed)}{#if duration > 0}<span class="of"
-                >&nbsp;/ {formatClock(duration)}</span
-              >{/if}
+            {#if !playing.playing}<span class="paused">{t('common.paused')}</span>{/if}
+            <span dir="ltr"
+              >{formatClock(elapsed)}{#if duration > 0}<span class="of"
+                  >&nbsp;/ {formatClock(duration)}</span
+                >{/if}</span
+            >
           </p>
         </div>
       {:else}
-        <h1 class="quiet">Nothing is playing</h1>
-        <p class="artist">Play something on SoundCloud and it shows here.</p>
+        <h1 class="quiet">{t('common.nothingPlaying')}</h1>
+        <p class="artist">{t('common.playSomething')}</p>
       {/if}
 
       <!-- The lyric area is always there, so measuring never waits on it; it is empty when the
@@ -334,7 +341,7 @@
         class="prompter"
         bind:this={prompter}
         role="region"
-        aria-label="Lyrics"
+        aria-label={t('common.lyrics')}
         data-bsc-showcase-lyrics
       >
         {#if lines.length > 0}
@@ -345,6 +352,7 @@
           >
             {#each lines as line, index (index)}
               <li
+                dir="auto"
                 data-line={index}
                 class:current={index === current}
                 class:sung={index < current}
@@ -354,7 +362,7 @@
                   {line.text}
                 {:else}
                   <!-- A pause between lines: a short rest, not a glyph. -->
-                  <span class="rest" role="img" aria-label="Instrumental"></span>
+                  <span class="rest" role="img" aria-label={t('common.instrumental')}></span>
                 {/if}
               </li>
             {/each}
@@ -365,24 +373,26 @@
   </div>
 
   <div class="corner top" class:shown={chromeShown}>
-    <span class="hint">Press Esc to leave</span>
+    <span class="hint">{t('showcase.leaveHint')}</span>
     <button
       class="close"
       type="button"
-      title="Leave the showcase (Esc)"
-      aria-label="Leave the showcase"
+      title={t('common.withKey', { action: t('showcase.leave'), key: 'Esc' })}
+      aria-label={t('showcase.leave')}
       onclick={() => window.bsc.closeShowcase()}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
     </button>
   </div>
 
-  <!-- Its controls, with the close button's manners: there while the pointer moves. -->
+  <!-- Its controls, with the close button's manners: there while the pointer moves. Left to right in
+       every language, as player buttons are, and as ← and → press them. -->
   <div
     class="corner controls"
+    dir="ltr"
     class:shown={chromeShown}
     role="group"
-    aria-label="Playback"
+    aria-label={t('showcase.controls')}
     data-bsc-showcase-controls
   >
     {#snippet control(
@@ -395,8 +405,8 @@
       <button
         type="button"
         title={enabled
-          ? `${label} (${keys})`
-          : `${label}: not available on this computer (Settings → Shortcuts says why)`}
+          ? t('common.withKey', { action: label, key: keys })
+          : t('showcase.unavailable', { action: label })}
         aria-label={label}
         disabled={!enabled}
         {onclick}
@@ -405,21 +415,21 @@
       </button>
     {/snippet}
     {@render control(
-      'Previous track',
+      t('common.previousTrack'),
       '←',
       controls.playback,
       () => press('previous'),
       'M6 6v12M18 6l-9 6 9 6z'
     )}
     {@render control(
-      playing?.playing ? 'Pause' : 'Play',
+      playing?.playing ? t('common.pause') : t('common.play'),
       'Space',
       controls.playback,
       () => press('playPause'),
       playing?.playing ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7z'
     )}
     {@render control(
-      'Next track',
+      t('common.nextTrack'),
       '→',
       controls.playback,
       () => press('next'),
@@ -427,7 +437,7 @@
     )}
     <span class="gap" aria-hidden="true"></span>
     {@render control(
-      'Quieter',
+      t('showcase.quieter'),
       '−',
       controls.volume,
       () => turn('down'),
@@ -435,14 +445,14 @@
     )}
     <span class="level" aria-live="polite">{volumeLabel(volume)}</span>
     {@render control(
-      'Louder',
+      t('showcase.louder'),
       '+',
       controls.volume,
       () => turn('up'),
       'M4 10v4h4l5 4V6l-5 4zM16 12h5M18.5 9.5v5'
     )}
     {@render control(
-      muted ? 'Unmute' : 'Mute',
+      muted ? t('showcase.unmute') : t('showcase.mute'),
       'M',
       controls.volume,
       () => turn('mute'),
@@ -451,12 +461,8 @@
   </div>
 
   {#if lines.length > 0}
-    <p
-      class="corner bottom credit"
-      class:shown={chromeShown}
-      title="Looked up on lrclib.net, a free lyrics database. BetterSoundCloud sends it the track’s title, artist and length, and only while the lyrics pane or this showcase is open."
-    >
-      Lyrics from LRCLIB
+    <p class="corner bottom credit" class:shown={chromeShown} title={t('showcase.creditHint')}>
+      {t('showcase.credit')}
     </p>
   {/if}
 </main>
@@ -610,7 +616,7 @@
   }
 
   .paused {
-    margin-right: 12px;
+    margin-inline-end: 12px;
   }
 
   /*
@@ -684,7 +690,7 @@
 
   .top {
     top: 16px;
-    right: 16px;
+    inset-inline-end: 16px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -692,7 +698,7 @@
 
   .bottom {
     bottom: 16px;
-    left: 20px;
+    inset-inline-start: 20px;
   }
 
   /* Bottom centre, in the room's own inks, like the close button: no plate, no shadow. */

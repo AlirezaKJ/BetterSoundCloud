@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
   import WindowControls from '../lib/WindowControls.svelte'
   import type { WindowState } from '@shared/ipc'
   import type { PageTheme } from '@shared/page-theme'
@@ -31,8 +32,8 @@
     const stopWindow = window.bsc.onWindowState((s) => {
       win = s
     })
-    const stopTheme = window.bsc.onPageTheme((t) => {
-      page = t
+    const stopTheme = window.bsc.onPageTheme((theme) => {
+      page = theme
     })
     return () => {
       stopWindow()
@@ -48,14 +49,15 @@
 -->
 <div
   class="embedded"
+  dir="ltr"
   data-bsc-embedded-controls
   class:unfocused={!win.focused}
   class:light={page === 'light'}
 >
   <button
     class="restore"
-    title="Show the BetterSoundCloud bar"
-    aria-label="Show the BetterSoundCloud bar"
+    title={t('header.showBar')}
+    aria-label={t('header.showBar')}
     onclick={() => window.bsc.toggleMenuBar()}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">

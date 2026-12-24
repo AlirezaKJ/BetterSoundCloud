@@ -94,7 +94,10 @@ credentials. v2's stated goal is to carry all of it.
 - Pitch, a second built-in plugin on the same engine: the key up or down, the speed unchanged
 - A downloader, a built-in plugin saving the playing track to the Downloads folder (not DRM)
 
-**Not yet built:** i18n, proxy, webhooks. Settings
+- Every text in one file per language, English so far: a translator needs no code, and can try a
+  language in the installed app
+
+**Not yet built:** proxy, webhooks. Settings
 whose feature is missing render disabled and labelled rather than lying. Full backlog:
 [TODO.md](TODO.md).
 

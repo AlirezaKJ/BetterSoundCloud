@@ -9,7 +9,8 @@ import {
   isAvailable,
   parsePermission,
   readHostMessage,
-  readManifest
+  readManifest,
+  translateManifest
 } from '@shared/plugins'
 import type {
   HostMessage,
@@ -18,6 +19,7 @@ import type {
   PluginState,
   PluginView
 } from '@shared/plugins'
+import { findText, t } from '@shared/language'
 import type { PluginAction, PluginStatus } from '@shared/plugin-api'
 import { readAudioFilters, readAudioPitch } from '@shared/audio'
 import { readVisualizerConfig } from '@shared/visualizer'
@@ -36,6 +38,8 @@ import { deleteSecret, getSecret, setSecret } from './secrets'
 import { openInBrowser } from './session'
 import { readRecord, writeJson } from './json-file'
 import { saveDownload } from './downloads'
+import { builtInWords, userPluginWords } from './plugin-words'
+import type { PluginWords } from './plugin-words'
 import { isDev } from './env'
 
 /**
@@ -66,6 +70,7 @@ type Found = {
   source: 'bundled' | 'user'
   manifest: PluginManifest | null
   problem: string
+  words: PluginWords
 }
 
 type Saved = { enabled: boolean; granted: string[] }
@@ -250,7 +255,7 @@ function start(plugin: Found): void {
   try {
     code = readFileSync(join(plugin.dir, manifest.main), 'utf8')
   } catch {
-    fail(runtime, `Couldn’t read its script, ${manifest.main}.`)
+    fail(runtime, t('pluginsPage.problem.noScript', { file: manifest.main }))
     return
   }
 
@@ -287,7 +292,7 @@ function start(plugin: Found): void {
 
   runtime.startTimer = setTimeout(() => {
     if (runtime.child !== child || runtime.state !== 'starting') return
-    fail(runtime, `It didn’t start within ${START_TIMEOUT_MS / 1000} seconds.`)
+    fail(runtime, t('pluginsPage.problem.slowStart', { seconds: START_TIMEOUT_MS / 1000 }))
     child.kill()
   }, START_TIMEOUT_MS)
 
@@ -298,6 +303,7 @@ function start(plugin: Found): void {
       version: manifest.version,
       code,
       filename: `${plugin.source}-plugin:${manifest.id}/${manifest.main}`,
+      words: plugin.words,
       permissions: grantedFor(manifest.id),
       settings: valuesFor(manifest)
     }
@@ -345,7 +351,7 @@ function handle(
       return
     case 'failed':
       runtime.failed = true
-      fail(runtime, `Couldn’t start: ${message.message}`)
+      fail(runtime, t('pluginsPage.problem.failedStart', { message: message.message }))
       return
     case 'status':
       runtime.status = message.status
@@ -531,8 +537,10 @@ async function answer(
       const file = await saveDownload(folder, request, (url, init) => net.fetch(url, init))
       const path = join(folder, file)
       savedFiles.set(`${id}\0${file}`, path)
-      notifyUser('Saved', `${file}\nClick to show it in its folder.`, () =>
-        shell.showItemInFolder(path)
+      notifyUser(
+        t('pluginsPage.download.saved'),
+        `${file}\n${t('pluginsPage.download.savedHint')}`,
+        () => shell.showItemInFolder(path)
       )
       return { file }
     }
@@ -551,7 +559,7 @@ async function answer(
     case 'downloads.chooseFolder': {
       // The user picks in the system's own dialog; no folder a plugin names is ever used.
       const { canceled, filePaths } = await dialog.showOpenDialog({
-        title: 'Where should downloads go?',
+        title: t('pluginsPage.download.chooseFolder'),
         defaultPath: downloadFolder(id),
         properties: ['openDirectory', 'createDirectory']
       })
@@ -570,7 +578,7 @@ async function answer(
       if (downloadOffer !== id || !downloadBusy) return null
       changeDownloadButton(id, false)
       const problem = typeof args[0] === 'string' ? args[0].slice(0, 300) : ''
-      if (problem) notifyUser('Couldn’t download this track', problem)
+      if (problem) notifyUser(t('pluginsPage.download.failed'), problem)
       return null
     }
   }
@@ -604,7 +612,7 @@ function exited(plugin: Found, runtime: Runtime, code: number): void {
     notify()
     return
   }
-  fail(runtime, `It stopped unexpectedly (exit code ${code}). Turn it off and on to try again.`)
+  fail(runtime, t('pluginsPage.problem.crashed', { code }))
 }
 
 function fail(runtime: Runtime, problem: string): void {
@@ -644,7 +652,7 @@ function scan(): void {
       ? {
           ...plugin,
           manifest: null,
-          problem: `“${plugin.folder}” is the id of a built-in plugin, so this one cannot use it.`
+          problem: t('pluginsPage.problem.idTaken', { id: plugin.folder })
         }
       : plugin
   )
@@ -665,33 +673,28 @@ function readFolder(dir: string, source: 'bundled' | 'user'): Found[] {
     .slice(0, 100)
     .map((folder) => {
       const pluginDir = join(dir, folder)
+      const words =
+        source === 'bundled'
+          ? builtInWords(folder)
+          : userPluginWords(pluginDir, (message) => logFor(folder, 'warn', message))
+      const base = { folder, dir: pluginDir, source, words }
       let raw: unknown
       try {
         raw = JSON.parse(readFileSync(join(pluginDir, 'plugin.json'), 'utf8'))
       } catch {
-        return {
-          folder,
-          dir: pluginDir,
-          source,
-          manifest: null,
-          problem: 'Its plugin.json is missing or is not valid JSON.'
-        }
+        return { ...base, manifest: null, problem: t('pluginsPage.problem.noManifest') }
       }
       const result = readManifest(raw, folder)
       return result.ok
-        ? { folder, dir: pluginDir, source, manifest: result.manifest, problem: '' }
-        : {
-            folder,
-            dir: pluginDir,
-            source,
-            manifest: null,
-            problem: capitalise(`${result.problem}.`)
-          }
+        ? { ...base, manifest: result.manifest, problem: '' }
+        : { ...base, manifest: null, problem: capitalise(`${result.problem}.`) }
     })
 }
 
 function view(plugin: Found): PluginView {
-  const { manifest } = plugin
+  // In the user's language here only: everything else goes by the plugin's id.
+  const manifest =
+    plugin.manifest && translateManifest(plugin.manifest, (key) => findText(plugin.words, key))
   if (!manifest) {
     return {
       id: plugin.folder,
@@ -733,13 +736,12 @@ function view(plugin: Found): PluginView {
   let problem = ''
   if (permissions.some((p) => !p.available)) {
     state = 'unavailable'
-    problem = 'It needs to run code inside SoundCloud’s page, which plugins can’t do yet.'
+    problem = t('pluginsPage.problem.needsPage')
   } else if (!saved?.enabled) {
     state = 'off'
   } else if (permissions.some((p) => !p.approved)) {
     state = 'needs-approval'
-    problem =
-      'This version asks for more than you approved, so it is paused until you approve it.'
+    problem = t('pluginsPage.problem.asksForMore')
   } else {
     state = runtime?.state ?? 'starting'
     problem = runtime?.problem ?? ''

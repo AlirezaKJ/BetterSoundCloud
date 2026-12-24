@@ -11,6 +11,8 @@ import {
 import type { Identity } from '@shared/identity'
 import { isDev } from './env'
 import { CH } from '@shared/ipc'
+import { currentLanguage, t } from '@shared/language'
+import { listLanguages, openLanguagesFolder, startLanguage } from './languages'
 import {
   createShell,
   loadSoundCloud,
@@ -493,6 +495,8 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
+      // Before anything is shown: the tray, the windows and every view read it once.
+      startLanguage(settings.get('general.language'))
       registerIpc()
       // Synchronous, and before any view exists, so blocking is either fully on or
       // fully off from the first request — never half-applied mid-load. Safe mode never
@@ -523,9 +527,9 @@ if (!app.requestSingleInstanceLock()) {
       // The last resort, for a failure before there is any window to say it in. A native box
       // needs no renderer, so it works when nothing else does.
       dialog.showErrorBox(
-        'BetterSoundCloud couldn’t start',
+        t('startup.failed.title'),
         `${error instanceof Error ? error.message : String(error)}\n\n` +
-          'Please report this at github.com/AlirezaKJ/BetterSoundCloud/issues.'
+          t('startup.failed.report', { page: 'github.com/AlirezaKJ/BetterSoundCloud/issues' })
       )
       app.quit()
     })
@@ -926,6 +930,15 @@ function registerIpc(): void {
       return { error: error instanceof Error ? error.message : String(error) }
     }
   })
+  // Asked by the chrome preload as each of our views opens, which waits for the answer, so there is
+  // always one. SoundCloud's page has nothing to ask with, and gets nothing.
+  ipcMain.on(CH.languageGet, (e) => {
+    e.returnValue = e.sender === shell?.content.webContents ? null : currentLanguage()
+  })
+  ipcMain.handle(CH.languagesList, (e) => (fromSettingsUi(e) ? listLanguages() : null))
+  ipcMain.on(CH.languagesOpenFolder, (e) => {
+    if (fromSettingsUi(e)) openLanguagesFolder()
+  })
   ipcMain.on(CH.themesOpenFolder, (e) => {
     if (fromSettingsUi(e)) openThemesFolder()
   })
@@ -1172,13 +1185,13 @@ function registerIpc(): void {
  */
 async function chooseAndImportBrowserSession(target: Shell): Promise<BrowserSessionImport> {
   const { canceled, filePaths } = await dialog.showOpenDialog(target.window, {
-    title: 'Import your SoundCloud sign-in',
+    title: t('signInImport.dialog.title'),
     properties: ['openFile'],
     // Both export formats, and anything else: a filter of .json alone hid a cookies.txt export,
     // so choosing one did nothing at all (2026-11-19).
     filters: [
-      { name: 'Cookie export (JSON or cookies.txt)', extensions: ['json', 'txt'] },
-      { name: 'All files', extensions: ['*'] }
+      { name: t('signInImport.dialog.exports'), extensions: ['json', 'txt'] },
+      { name: t('signInImport.dialog.allFiles'), extensions: ['*'] }
     ]
   })
   const file = filePaths[0]
@@ -1189,7 +1202,8 @@ async function chooseAndImportBrowserSession(target: Shell): Promise<BrowserSess
     return { ...result, error: '' }
   } catch (error) {
     // Our own problems are written for the settings row; anything else is the file system's.
-    const message = error instanceof ImportProblem ? error.message : 'Couldn’t read that file.'
+    const message =
+      error instanceof ImportProblem ? error.message : t('signInImport.cannotRead')
     if (!(error instanceof ImportProblem)) console.warn('[session-import] failed:', error)
     return { imported: 0, ignored: 0, error: message }
   }

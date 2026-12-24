@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * What BetterSoundCloud says while SoundCloud's page cannot be shown.
  *
@@ -68,46 +70,38 @@ export type StatusMessage = {
   waiting: boolean
 }
 
-const WIDEVINE = 'Widevine, which SoundCloud needs to play protected tracks'
-
-const RESTART: StatusButton = {
-  action: 'restart',
-  label: 'Restart BetterSoundCloud',
+const button = (action: PageStatusAction, label: string): StatusButton => ({
+  action,
+  label,
   disabled: false
-}
-const QUIT: StatusButton = { action: 'quit', label: 'Quit', disabled: false }
+})
+const restart = (): StatusButton => button('restart', t('status.button.restart'))
+const quit = (): StatusButton => button('quit', t('status.button.quit'))
+const reload = (): StatusButton => button('reload', t('status.button.reload'))
 /**
  * For networks that block Google's component updater (a firewall, a proxy, a region), where
  * Restart can never succeed. It brings back the auto-skip bug on purpose, for this launch only,
  * so the body above it must say so.
  */
-const CONTINUE: StatusButton = {
-  action: 'continue',
-  label: 'Continue without Widevine',
-  disabled: false
-}
-const RELOAD: StatusButton = { action: 'reload', label: 'Reload', disabled: false }
+const goOnWithout = (): StatusButton => button('continue', t('status.button.continue'))
 
 export function describePageStatus(status: PageStatus): StatusMessage {
   switch (status.kind) {
     case 'setting-up':
       return {
-        title: 'Setting up playback',
-        body: status.slow
-          ? `Still downloading ${WIDEVINE}. A slow connection or a proxy can make this take ` +
-            'a few minutes. SoundCloud opens by itself as soon as it finishes.'
-          : `Downloading ${WIDEVINE}. This normally happens only on the first launch.`,
+        title: t('status.settingUp.title'),
+        body: status.slow ? t('status.settingUp.slow') : t('status.settingUp.body'),
         detail: '',
         // Restarting throws the download away, so it is offered only once waiting has stopped
         // looking normal — never as the first thing a user sees.
-        buttons: status.slow ? [RESTART] : [],
+        buttons: status.slow ? [restart()] : [],
         waiting: true
       }
 
     case 'loading':
       return {
-        title: 'Loading SoundCloud',
-        body: 'Waiting for soundcloud.com to answer.',
+        title: t('status.loading.title'),
+        body: t('status.loading.body'),
         detail: '',
         buttons: [],
         waiting: true
@@ -115,15 +109,11 @@ export function describePageStatus(status: PageStatus): StatusMessage {
 
     case 'setup-failed':
       return {
-        title: 'Couldn’t set up playback',
-        body:
-          `BetterSoundCloud has to download ${WIDEVINE}, and the download failed. Check your ` +
-          'connection: BetterSoundCloud keeps trying, and SoundCloud opens by itself once the ' +
-          'download finishes. If your network blocks it, you can continue without Widevine, ' +
-          'but protected tracks will be greyed out and skip until it arrives.',
+        title: t('status.setupFailed.title'),
+        body: t('status.setupFailed.body'),
         detail: status.detail,
         // Restart first: it is the fix. Continuing is the way on when the fix cannot work.
-        buttons: [RESTART, CONTINUE, QUIT],
+        buttons: [restart(), goOnWithout(), quit()],
         waiting: false
       }
 
@@ -136,7 +126,7 @@ export function describePageStatus(status: PageStatus): StatusMessage {
         buttons: [
           {
             action: 'retry',
-            label: status.retrying ? 'Trying again…' : 'Try again',
+            label: status.retrying ? t('status.button.retrying') : t('common.tryAgain'),
             disabled: status.retrying
           }
         ],
@@ -146,20 +136,20 @@ export function describePageStatus(status: PageStatus): StatusMessage {
 
     case 'crashed':
       return {
-        title: 'SoundCloud’s page stopped working',
-        body: `${crashCause(status.reason)}Reloading usually brings it back.`,
+        title: t('status.crashed.title'),
+        body: [crashCause(status.reason), t('status.crashed.body')].filter(Boolean).join(' '),
         detail: status.reason,
-        buttons: [RELOAD],
+        buttons: [reload()],
         waiting: false
       }
 
     case 'unresponsive':
       return {
-        title: 'SoundCloud isn’t responding',
-        body: 'It may recover if you wait a moment, or you can reload the page.',
+        title: t('status.unresponsive.title'),
+        body: t('status.unresponsive.body'),
         detail: '',
         // Wait first: it is the choice that cannot lose anything.
-        buttons: [{ action: 'wait', label: 'Wait', disabled: false }, RELOAD],
+        buttons: [button('wait', t('status.button.wait')), reload()],
         waiting: false
       }
   }
@@ -185,28 +175,24 @@ export type LoadFailure = {
 export function describeLoadFailure(code: number): LoadFailure {
   if (code === -106 /* INTERNET_DISCONNECTED */) {
     return {
-      title: 'You’re offline',
-      body: 'Check your internet connection. SoundCloud loads as soon as you’re back online.',
+      title: t('status.offline.title'),
+      body: t('status.offline.body'),
       autoRetry: true
     }
   }
 
   if (code === -105 /* NAME_NOT_RESOLVED */ || code === -137 /* NAME_RESOLUTION_FAILED */) {
     return {
-      title: 'Can’t find soundcloud.com',
-      body:
-        'Your network couldn’t look up SoundCloud’s address. Check your connection, or a ' +
-        'VPN, firewall or DNS filter that might be blocking it. BetterSoundCloud keeps trying.',
+      title: t('status.notFound.title'),
+      body: t('status.notFound.body'),
       autoRetry: true
     }
   }
 
   if (code === -7 /* TIMED_OUT */ || code === -118 /* CONNECTION_TIMED_OUT */) {
     return {
-      title: 'SoundCloud took too long to answer',
-      body:
-        'Your connection may be slow, or SoundCloud may be having trouble. ' +
-        'BetterSoundCloud keeps trying.',
+      title: t('status.timedOut.title'),
+      body: t('status.timedOut.body'),
       autoRetry: true
     }
   }
@@ -219,10 +205,8 @@ export function describeLoadFailure(code: number): LoadFailure {
     code === -130 /* PROXY_CONNECTION_FAILED */
   ) {
     return {
-      title: 'Can’t reach the proxy',
-      body:
-        'BetterSoundCloud uses your system’s proxy settings, and the proxy server didn’t ' +
-        'answer. Check those settings or your network. BetterSoundCloud keeps trying.',
+      title: t('status.proxy.title'),
+      body: t('status.proxy.body'),
       autoRetry: true
     }
   }
@@ -234,10 +218,8 @@ export function describeLoadFailure(code: number): LoadFailure {
     code === -501 /* INSECURE_RESPONSE */
   ) {
     return {
-      title: 'Can’t connect securely',
-      body:
-        'Something interfered with the secure connection to SoundCloud. Antivirus software ' +
-        'and work or school networks are the usual causes.',
+      title: t('status.insecure.title'),
+      body: t('status.insecure.body'),
       autoRetry: false
     }
   }
@@ -247,10 +229,8 @@ export function describeLoadFailure(code: number): LoadFailure {
     code === -138 /* NETWORK_ACCESS_DENIED */
   ) {
     return {
-      title: 'The connection was blocked',
-      body:
-        'A firewall or security setting on this computer stopped BetterSoundCloud from ' +
-        'reaching SoundCloud.',
+      title: t('status.blocked.title'),
+      body: t('status.blocked.body'),
       autoRetry: false
     }
   }
@@ -263,15 +243,15 @@ export function describeLoadFailure(code: number): LoadFailure {
     code === -324 /* EMPTY_RESPONSE */
   ) {
     return {
-      title: 'Can’t connect to SoundCloud',
-      body: 'The connection dropped before the page loaded. BetterSoundCloud keeps trying.',
+      title: t('status.dropped.title'),
+      body: t('status.dropped.body'),
       autoRetry: true
     }
   }
 
   return {
-    title: 'SoundCloud didn’t load',
-    body: 'Something went wrong while loading the page.',
+    title: t('status.failed.title'),
+    body: t('status.failed.body'),
     autoRetry: false
   }
 }
@@ -296,13 +276,13 @@ function crashCause(reason: string): string {
   switch (reason) {
     case 'oom':
     case 'memory-eviction':
-      return 'It ran out of memory. '
+      return t('status.crashed.memory')
     case 'killed':
-      return 'Something outside BetterSoundCloud closed it. '
+      return t('status.crashed.closed')
     case 'launch-failed':
-      return 'It couldn’t start. '
+      return t('status.crashed.couldNotStart')
     case 'integrity-failure':
-      return 'Windows code integrity checks stopped it. '
+      return t('status.crashed.integrity')
     default:
       return ''
   }

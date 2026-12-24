@@ -68,6 +68,7 @@ requires the addon and packages it under `app.asar.unpacked`.
 | `npm run dist:win` \| `dist:mac` \| `dist:linux` | Installers (see "Release builds" for the signing they need)                                                 |
 | `npm run smoke:packaged`                         | Starts a packed build on a brand-new profile and checks it ([release checklist](docs/RELEASE_CHECKLIST.md)) |
 | `npm run blocker:build`                          | Rebuilds the ad-block engine in `resources/`; commit both files it writes                                   |
+| `npm run languages`                              | What each language still has to translate ([guide](docs/TRANSLATING.md))                                    |
 | `npm run todo`                                   | Opens the backlog, [docs/TODO.md](docs/TODO.md), as a page to read at a glance                              |
 
 `tsc --noEmit` does not look inside `.svelte` files, which is why `npm run check` runs
@@ -106,6 +107,9 @@ region bypass, captcha solving and rate-limit workarounds are out of scope, howe
    never a partition string: either one silently detaches the hardening from the real session.
 6. **Nothing is loaded from the network into our own views.** Every view ships a Content Security
    Policy that forbids remote scripts, styles and fonts.
+7. **No text on screen is written in the code.** It goes in `resources/languages/en.json` and is
+   shown with `t('its.key')`, so that it can be translated. A test reads the components for ones
+   that were missed ([docs/TRANSLATING.md](docs/TRANSLATING.md), "For developers").
 
 CLAUDE.md has the rest: the content preload's contract (§7), identity and the session (§10), and
 the full list of what is never allowed and why (§14).
@@ -118,12 +122,13 @@ src/
 ├── preload/       chrome.ts (our own views) · content.ts (soundcloud.com, read-only)
 ├── renderer/      Svelte 5, one folder per view: the 32px bar, settings, the menu, lyrics, …
 └── shared/        Pure TypeScript used by all three: types, IPC channel names, the settings schema
-resources/         Shipped with the app: the ad-block engine, the built-in themes and plugins
+resources/         Shipped with the app: the languages, the ad-block engine, the built-in themes and plugins
 build-resources/   The Windows icon, the macOS entitlements, the Windows installer's extra script
 scripts/           Release tooling: VMP signing, the packaged smoke check, the fuse and Electron checks
 docs/              The backlog, the design system, and the guides for theme and plugin authors
 ```
 
+Translators: [docs/TRANSLATING.md](docs/TRANSLATING.md).
 Theme authors: [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md). Plugin authors:
 [docs/CUSTOM_PLUGINS.md](docs/CUSTOM_PLUGINS.md). What is planned, and what was decided against:
 [docs/TODO.md](docs/TODO.md).

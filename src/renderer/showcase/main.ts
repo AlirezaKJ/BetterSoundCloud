@@ -1,8 +1,5 @@
-import { mount } from 'svelte'
 import '../tokens.css'
+import { startView } from '../lib/start-view'
 import Showcase from './Showcase.svelte'
 
-const target = document.getElementById('app')
-if (!target) throw new Error('#app is missing from showcase/index.html')
-
-mount(Showcase, { target })
+startView(Showcase)

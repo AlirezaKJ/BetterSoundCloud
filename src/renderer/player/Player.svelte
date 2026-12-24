@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
   import type { PageTheme } from '@shared/page-theme'
   import type { VisualViewState } from '@shared/visualizer'
   import type { DownloadButtonState } from '@shared/downloads'
@@ -36,8 +37,8 @@
   let download = $state<DownloadButtonState>({ available: false, busy: false })
 
   onMount(() => {
-    const stopTheme = window.bsc.onPageTheme((t) => {
-      page = t
+    const stopTheme = window.bsc.onPageTheme((theme) => {
+      page = theme
     })
     const stopLyrics = window.bsc.onLyricsShown((shown) => {
       lyricsShown = shown
@@ -57,12 +58,13 @@
   })
 </script>
 
-<div class="player" data-bsc-player-controls class:light={page === 'light'}>
+<!-- Left to right like SoundCloud's play bar around it, whatever the app's language. -->
+<div class="player" dir="ltr" data-bsc-player-controls class:light={page === 'light'}>
   {#if download.available}
     <button
       class="btn"
-      title={download.busy ? 'Downloading…' : 'Download this track'}
-      aria-label="Download this track"
+      title={download.busy ? t('player.downloading') : t('player.download')}
+      aria-label={t('player.download')}
       aria-busy={download.busy}
       disabled={download.busy}
       onclick={() => window.bsc.downloadPlaying()}
@@ -80,8 +82,8 @@
     <button
       class="btn"
       class:on={visualView.open}
-      title={visualView.open ? 'Hide visualizer' : 'Show visualizer'}
-      aria-label="Visualizer"
+      title={visualView.open ? t('common.hideVisualizer') : t('common.showVisualizer')}
+      aria-label={t('common.visualizer')}
       aria-pressed={visualView.open}
       onclick={() => window.bsc.toggleVisualView()}
     >
@@ -95,8 +97,8 @@
   <button
     class="btn"
     class:on={lyricsShown}
-    title={lyricsShown ? 'Hide lyrics' : 'Show lyrics'}
-    aria-label="Lyrics"
+    title={lyricsShown ? t('common.hideLyrics') : t('common.showLyrics')}
+    aria-label={t('common.lyrics')}
     aria-pressed={lyricsShown}
     onclick={() => window.bsc.toggleLyrics()}
   >
@@ -110,8 +112,8 @@
 
   <button
     class="btn"
-    title="Full-screen showcase"
-    aria-label="Full-screen showcase"
+    title={t('common.showcase')}
+    aria-label={t('common.showcase')}
     onclick={() => window.bsc.openShowcase()}
   >
     <!-- Screen with a play triangle, matching v0.7.x's showcase glyph. -->

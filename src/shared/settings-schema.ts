@@ -7,7 +7,9 @@
  * `settings.js`, a `dbSetItem` in `updateLS()`, and a `querySelector` + listener in
  * `ui.js` — and they drifted.
  *
- * Adding a setting means adding one entry here and nothing else.
+ * Adding a setting means adding one entry here, and its words to resources/languages/en.json:
+ * `settings.<key>.label`, a `.help` line, and `.options.<option>` for a dropdown
+ * (src/shared/setting-words.ts reads them). Nothing else.
  */
 
 import { joinKeys, parseKeys } from './shortcuts'
@@ -26,32 +28,22 @@ export const SECTIONS = [
 
 export type Section = (typeof SECTIONS)[number]
 
-/**
- * How each section is written in the UI. Capitalising the key gave "Lastfm", and no
- * amount of CSS fixes a name that has a full stop in the middle of it.
- */
-export const SECTION_LABELS: Record<Section, string> = {
-  general: 'General',
-  appearance: 'Appearance',
-  themes: 'Themes',
-  discord: 'Discord',
-  plugins: 'Plugins',
-  shortcuts: 'Shortcuts',
-  advanced: 'Advanced',
-  about: 'About'
-}
-
-/** Rendered under a control whose effect is not immediate. */
-export const APPLIES_NOTES = {
-  reload: 'Applies to the next page load — reload SoundCloud to see it now.',
-  restart: 'Takes effect after restarting BetterSoundCloud.'
-} as const
+/** The headings inside a section. What each says is `settings.groups.<group>` in en.json. */
+export type SettingGroup =
+  | 'window'
+  | 'page'
+  | 'player'
+  | 'everyTheme'
+  | 'playback'
+  | 'volume'
+  | 'visualizer'
+  | 'moving'
+  | 'settings'
+  | 'adBlocking'
+  | 'performance'
 
 type Base = {
-  readonly label: string
   readonly section: Section
-  /** Shown under the control in the settings UI. */
-  readonly help?: string
   /**
    * Set to `false` while the feature behind a setting does not exist yet. The settings
    * panel renders those disabled with a "not implemented yet" note instead of offering a
@@ -78,10 +70,11 @@ type Base = {
    * download, restart to install, open the download page). `glass`: why there is no glass under
    * the window while the box is ticked (safe mode, hardware acceleration off, before Windows 11).
    * `playback`, `volume`: why a group of shortcuts cannot reach SoundCloud on this computer.
+   * `language`: how much of the language in use is translated, and the languages folder.
    * A ticked box over a feature that cannot work right now is a control that silently does
    * nothing — the line is how the panel says so.
    */
-  readonly statusFrom?: 'discord' | 'updates' | 'glass' | 'playback' | 'volume'
+  readonly statusFrom?: 'discord' | 'updates' | 'glass' | 'playback' | 'volume' | 'language'
   /**
    * Drawn by its own component in the settings panel instead of as an ordinary row, because a
    * plain control would not do: `themes` is the theme list (Themes.svelte), `background` the
@@ -102,7 +95,7 @@ type Base = {
    * ("Window", "Player"). A group's settings must be next to each other here; the panel starts a
    * new heading wherever the group changes.
    */
-  readonly group?: string
+  readonly group?: SettingGroup
   /**
    * A small drawing of the window beside the row, showing what the setting changes. It follows
    * the setting, so switching it shows the difference (renderer/settings/SettingFigure.svelte).
@@ -142,14 +135,23 @@ export type SettingDef =
   | (Base & {
       readonly kind: 'enum'
       readonly default: string
+      /** What each is called is in en.json. A dropdown must have words for every one (pinned). */
       readonly options: readonly string[]
-      /** What the panel shows for each option. A dropdown it draws must name every one (pinned). */
-      readonly labels?: Readonly<Record<string, string>>
       /** Drawn as a row of picture tiles, one per option, instead of a dropdown (SettingFigure). */
       readonly tiles?: true
     })
 
 export const SETTINGS = {
+  // `string`, not `enum`: the languages are the files there are (main/languages.ts), the user's own
+  // among them. `system` is the computer's language, or English if there is no file for it. Read
+  // once, as the app starts; never let it reach the languages SoundCloud sees (shared/identity.ts).
+  'general.language': {
+    kind: 'string',
+    default: 'system',
+    section: 'general',
+    applies: 'restart',
+    statusFrom: 'language'
+  },
   // Where each choice goes, and which pages "Where you left off" may reopen: src/shared/start-page.ts.
   // `stream` keeps SoundCloud's old name for its Feed: renaming a stored value would need a
   // settings-version step, for nothing.
@@ -157,39 +159,23 @@ export const SETTINGS = {
     kind: 'enum',
     default: 'discover',
     options: ['discover', 'stream', 'library', 'lastVisited'],
-    labels: {
-      discover: 'Home',
-      stream: 'Feed',
-      library: 'Library',
-      lastVisited: 'Where you left off'
-    },
-    label: 'On startup, open',
-    section: 'general',
-    help: 'The SoundCloud page you see first. Where you left off opens the page you last had open.'
+    section: 'general'
   },
   // Read when the window closes (`keepsRunningWhenClosed` in index.ts), so it applies at once.
   'general.minimizeToTray': {
     kind: 'boolean',
     default: false,
-    label: 'Minimize to tray on close',
     section: 'general',
     // macOS always keeps the app running when its window closes, so the switch would do nothing.
-    platforms: ['win32', 'linux'],
-    help:
-      'Closing the window keeps the music playing. Click the tray icon, or open ' +
-      'BetterSoundCloud again, to bring it back; Quit in the tray menu ends it.'
+    platforms: ['win32', 'linux']
   },
   // The key keeps its old name so stored values carry over; it now governs downloading and
   // installing as well as checking (main/updater.ts).
   'general.checkForUpdates': {
     kind: 'boolean',
     default: true,
-    label: 'Update automatically',
     section: 'general',
-    statusFrom: 'updates',
-    help:
-      'Downloads new versions from GitHub in the background and installs them when you quit. ' +
-      'When it’s off, nothing is checked until you ask.'
+    statusFrom: 'updates'
   },
 
   // Pictures rather than a dropdown: a light window, a dark one, and the two together.
@@ -197,37 +183,24 @@ export const SETTINGS = {
     kind: 'enum',
     default: 'system',
     options: ['system', 'light', 'dark'],
-    labels: { system: 'System', light: 'Light', dark: 'Dark' },
     tiles: true,
-    label: 'Light or dark',
-    section: 'appearance',
-    help:
-      'For BetterSoundCloud’s own bar and panels, and for SoundCloud’s page when it follows ' +
-      'your computer. System matches your computer’s setting.'
+    section: 'appearance'
   },
   'appearance.hideMenuBar': {
     kind: 'boolean',
     default: false,
-    label: 'Hide the BetterSoundCloud bar',
     section: 'appearance',
-    group: 'Window',
-    figure: 'hide-bar',
-    help:
-      'Gives the whole window to SoundCloud and moves the window buttons into its header. ' +
-      'The expand button on either bar turns it on and off.'
+    group: 'window',
+    figure: 'hide-bar'
   },
   // A browser's compact mode (Zen's, the user's reference): main watches the pointer and slides
   // SoundCloud's header in when it touches the top edge (`watchAutoHideHeader` in window.ts).
   'appearance.autoHideHeader': {
     kind: 'boolean',
     default: false,
-    label: 'Hide the top bar until you point at it',
     section: 'appearance',
-    group: 'Window',
-    figure: 'auto-hide',
-    help:
-      'SoundCloud’s header slides out of sight and comes back when the pointer touches the ' +
-      'top of the window. Hides the BetterSoundCloud bar too.'
+    group: 'window',
+    figure: 'auto-hide'
   },
   'appearance.zoomFactor': {
     kind: 'number',
@@ -236,21 +209,15 @@ export const SETTINGS = {
     max: 500,
     step: 5,
     unit: '%',
-    label: 'Zoom',
     section: 'appearance',
-    group: 'SoundCloud’s page',
-    help: 'Makes SoundCloud’s page bigger or smaller, in percent. BetterSoundCloud’s own bar and panels keep their size.'
+    group: 'page'
   },
   'appearance.fullWidthLayout': {
     kind: 'boolean',
     default: true,
-    label: 'Stretch the SoundCloud bars',
     section: 'appearance',
-    group: 'SoundCloud’s page',
-    figure: 'stretch-bars',
-    help:
-      'Stretches SoundCloud’s top menu and player across the whole window, instead of ' +
-      '1240px in the middle. The page itself keeps its own layout.'
+    group: 'page',
+    figure: 'stretch-bars'
   },
   // On by default since the lyrics button works (2026-10-28). Independent of `hideMenuBar`: that
   // setting owns the header overlay because that overlay carries the only way back, which has
@@ -258,13 +225,9 @@ export const SETTINGS = {
   'appearance.playerButtons': {
     kind: 'boolean',
     default: true,
-    label: 'Show extra buttons in the player bar',
     section: 'appearance',
-    group: 'Player',
-    figure: 'player-buttons',
-    help:
-      'Adds buttons for the lyrics and the full-screen view beside SoundCloud’s play ' +
-      'controls, and one for the Visualizer while its plugin is on.'
+    group: 'player',
+    figure: 'player-buttons'
   },
 
   // Not a theme: it goes on top of whichever theme is selected, so it can be combined with any
@@ -272,13 +235,9 @@ export const SETTINGS = {
   'appearance.minimalNavigation': {
     kind: 'boolean',
     default: false,
-    label: 'Minimal navigation',
     section: 'themes',
-    group: 'With every theme',
-    figure: 'minimal-nav',
-    help:
-      'Shows Home, Feed and Library in SoundCloud’s header as icons and hides the upsells ' +
-      'beside them. Works with every theme.'
+    group: 'everyTheme',
+    figure: 'minimal-nav'
   },
 
   // v0.7.x's "Custom Background" (its custombg plugin), done without touching SoundCloud's page:
@@ -288,12 +247,8 @@ export const SETTINGS = {
     kind: 'enum',
     default: 'none',
     options: ['none', 'artwork', 'picture'],
-    label: 'Background',
     section: 'themes',
-    drawnBy: 'background',
-    help:
-      'A picture behind SoundCloud’s page, blurred and faded into the page’s colour. The ' +
-      'header, the player and your theme’s own panels stay as they are.'
+    drawnBy: 'background'
   },
   'appearance.backgroundBlur': {
     kind: 'number',
@@ -301,7 +256,6 @@ export const SETTINGS = {
     min: 0,
     max: 40,
     step: 1,
-    label: 'Blur',
     section: 'themes',
     drawnBy: 'background'
   },
@@ -313,10 +267,8 @@ export const SETTINGS = {
     min: 5,
     max: 100,
     step: 5,
-    label: 'Strength',
     section: 'themes',
-    drawnBy: 'background',
-    help: 'How much of the picture shows: a faint tint at 5%, full colour at 100%.'
+    drawnBy: 'background'
   },
 
   // A live blur of what is behind the window, under every view (native/window-glass, CLAUDE.md
@@ -324,15 +276,10 @@ export const SETTINGS = {
   'appearance.glass': {
     kind: 'boolean',
     default: false,
-    label: 'Glass',
     section: 'themes',
-    group: 'With every theme',
+    group: 'everyTheme',
     platforms: ['win32'],
-    statusFrom: 'glass',
-    help:
-      'A live blur of whatever is behind the window, under SoundCloud and its bars, which ' +
-      'show in their dark colours. Takes the place of the Background; needs Windows 11 and ' +
-      'hardware acceleration.'
+    statusFrom: 'glass'
   },
   // 35% by default, the darkest tint at which a light wallpaper still visibly shows through while
   // SoundCloud's grey secondary text stays readable over a white one (checked by eye, 2026-11-10).
@@ -344,11 +291,9 @@ export const SETTINGS = {
     step: 5,
     unit: '%',
     slider: true,
-    label: 'Glass tint',
     section: 'themes',
-    group: 'With every theme',
-    platforms: ['win32'],
-    help: 'How dark the glass is: clear at 0%, nearly solid at 90%. Raise it over a bright desktop.'
+    group: 'everyTheme',
+    platforms: ['win32']
   },
 
   // `string`, not `enum`, on purpose: `coerce` validates an enum against a fixed list, and a
@@ -357,30 +302,22 @@ export const SETTINGS = {
   'appearance.theme': {
     kind: 'string',
     default: 'vanilla',
-    label: 'Theme',
     // Its own section, drawn by Themes.svelte rather than as a schema row: a theme is a
     // choice among files on disk, each with a description and swatches, not one dropdown.
     section: 'themes',
-    drawnBy: 'themes',
-    help: 'Restyles SoundCloud’s page. Add your own by putting a .css file in the themes folder.'
+    drawnBy: 'themes'
   },
 
   'discord.enabled': {
     kind: 'boolean',
     default: true,
-    label: 'Discord Rich Presence',
     section: 'discord',
-    statusFrom: 'discord',
-    help:
-      'Shows the track you’re playing on your Discord profile. Needs the Discord app ' +
-      'running on this computer.'
+    statusFrom: 'discord'
   },
   'discord.showWhenPaused': {
     kind: 'boolean',
     default: false,
-    label: 'Keep showing presence while paused',
-    section: 'discord',
-    help: 'Leaves the track on your Discord profile while it’s paused. When it’s off, it clears as soon as you pause.'
+    section: 'discord'
   },
 
   // Shortcuts (main/shortcuts.ts). The playback and volume keys reach SoundCloud the way the
@@ -392,17 +329,14 @@ export const SETTINGS = {
     kind: 'keys',
     default: '',
     anywhere: 'shortcuts.playPause.anywhere',
-    label: 'Play or pause',
     section: 'shortcuts',
-    group: 'Playback',
+    group: 'playback',
     platforms: ['win32', 'linux'],
-    statusFrom: 'playback',
-    help: 'Plays or pauses what SoundCloud is playing.'
+    statusFrom: 'playback'
   },
   'shortcuts.playPause.anywhere': {
     kind: 'boolean',
     default: true,
-    label: 'Play or pause from other apps',
     section: 'shortcuts',
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
@@ -411,16 +345,13 @@ export const SETTINGS = {
     kind: 'keys',
     default: '',
     anywhere: 'shortcuts.nextTrack.anywhere',
-    label: 'Next track',
     section: 'shortcuts',
-    group: 'Playback',
-    platforms: ['win32', 'linux'],
-    help: 'Skips to the next track, as SoundCloud’s own button does.'
+    group: 'playback',
+    platforms: ['win32', 'linux']
   },
   'shortcuts.nextTrack.anywhere': {
     kind: 'boolean',
     default: true,
-    label: 'Next track from other apps',
     section: 'shortcuts',
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
@@ -429,16 +360,13 @@ export const SETTINGS = {
     kind: 'keys',
     default: '',
     anywhere: 'shortcuts.previousTrack.anywhere',
-    label: 'Previous track',
     section: 'shortcuts',
-    group: 'Playback',
-    platforms: ['win32', 'linux'],
-    help: 'Goes back a track, as SoundCloud’s own button does.'
+    group: 'playback',
+    platforms: ['win32', 'linux']
   },
   'shortcuts.previousTrack.anywhere': {
     kind: 'boolean',
     default: true,
-    label: 'Previous track from other apps',
     section: 'shortcuts',
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
@@ -449,17 +377,14 @@ export const SETTINGS = {
     kind: 'keys',
     default: '',
     anywhere: 'shortcuts.volumeUp.anywhere',
-    label: 'Volume up',
     section: 'shortcuts',
-    group: 'Volume',
+    group: 'volume',
     platforms: ['win32', 'linux'],
-    statusFrom: 'volume',
-    help: 'Turns BetterSoundCloud up by 5% in your system’s volume mixer.'
+    statusFrom: 'volume'
   },
   'shortcuts.volumeUp.anywhere': {
     kind: 'boolean',
     default: true,
-    label: 'Volume up from other apps',
     section: 'shortcuts',
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
@@ -468,16 +393,13 @@ export const SETTINGS = {
     kind: 'keys',
     default: '',
     anywhere: 'shortcuts.volumeDown.anywhere',
-    label: 'Volume down',
     section: 'shortcuts',
-    group: 'Volume',
-    platforms: ['win32', 'linux'],
-    help: 'Turns BetterSoundCloud down by 5% in your system’s volume mixer.'
+    group: 'volume',
+    platforms: ['win32', 'linux']
   },
   'shortcuts.volumeDown.anywhere': {
     kind: 'boolean',
     default: true,
-    label: 'Volume down from other apps',
     section: 'shortcuts',
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
@@ -486,16 +408,13 @@ export const SETTINGS = {
     kind: 'keys',
     default: '',
     anywhere: 'shortcuts.mute.anywhere',
-    label: 'Mute',
     section: 'shortcuts',
-    group: 'Volume',
-    platforms: ['win32', 'linux'],
-    help: 'Mutes BetterSoundCloud, or unmutes it. Other apps keep their sound.'
+    group: 'volume',
+    platforms: ['win32', 'linux']
   },
   'shortcuts.mute.anywhere': {
     kind: 'boolean',
     default: true,
-    label: 'Mute from other apps',
     section: 'shortcuts',
     platforms: ['win32', 'linux'],
     drawnBy: 'keys'
@@ -505,110 +424,84 @@ export const SETTINGS = {
   'shortcuts.reload': {
     kind: 'keys',
     default: 'CommandOrControl+R F5',
-    label: 'Reload SoundCloud',
     section: 'shortcuts',
-    group: 'SoundCloud’s page',
-    help: 'Loads SoundCloud’s page again.'
+    group: 'page'
   },
   // ⌘[ and ⌘] beside Alt+arrows: Safari's and Chrome's back and forward on a Mac.
   'shortcuts.back': {
     kind: 'keys',
     default: 'Alt+Left CommandOrControl+[',
-    label: 'Back',
     section: 'shortcuts',
-    group: 'SoundCloud’s page',
-    help: 'Goes back a page, like the arrow in the top bar.'
+    group: 'page'
   },
   'shortcuts.forward': {
     kind: 'keys',
     default: 'Alt+Right CommandOrControl+]',
-    label: 'Forward',
     section: 'shortcuts',
-    group: 'SoundCloud’s page',
-    help: 'Goes forward a page again.'
+    group: 'page'
   },
   'shortcuts.zoomIn': {
     kind: 'keys',
     default: 'CommandOrControl+= CommandOrControl+numadd',
-    label: 'Zoom in',
     section: 'shortcuts',
-    group: 'SoundCloud’s page',
-    help: 'Makes SoundCloud’s page bigger, one step at a time, as in a browser. It changes Zoom in Appearance.'
+    group: 'page'
   },
   'shortcuts.zoomOut': {
     kind: 'keys',
     default: 'CommandOrControl+- CommandOrControl+numsub',
-    label: 'Zoom out',
     section: 'shortcuts',
-    group: 'SoundCloud’s page',
-    help: 'Makes SoundCloud’s page smaller.'
+    group: 'page'
   },
   'shortcuts.zoomReset': {
     kind: 'keys',
     default: 'CommandOrControl+0 CommandOrControl+num0',
-    label: 'Actual size',
     section: 'shortcuts',
-    group: 'SoundCloud’s page',
-    help: 'Puts SoundCloud’s page back to 100%.'
+    group: 'page'
   },
   // ↓ for the next preset and ↑ for the one before, as in the showcase and the view of its own.
   'shortcuts.backdropNextPreset': {
     kind: 'keys',
     default: 'CommandOrControl+Alt+Down',
-    label: 'Next preset behind the page',
     section: 'shortcuts',
-    group: 'Visualizer',
-    help: 'Moves MilkDrop behind the page on to another preset, and shows its name.'
+    group: 'visualizer'
   },
   'shortcuts.backdropPreviousPreset': {
     kind: 'keys',
     default: 'CommandOrControl+Alt+Up',
-    label: 'Previous preset behind the page',
     section: 'shortcuts',
-    group: 'Visualizer',
-    help: 'Goes back to the preset before.'
+    group: 'visualizer'
   },
   'shortcuts.backdropLikePreset': {
     kind: 'keys',
     // Not Ctrl+Alt+L: on Windows AltGr is Ctrl+Alt, so that is how a Polish keyboard types ł, and
     // it locks the screen on several Linux desktops.
     default: 'CommandOrControl+Shift+L',
-    label: 'Like the preset behind the page',
     section: 'shortcuts',
-    group: 'Visualizer',
-    help: 'Likes the preset showing, or unlikes it. "Liked only" in the Visualizer plays just those.'
+    group: 'visualizer'
   },
   'shortcuts.focusNext': {
     kind: 'keys',
     default: 'F6',
-    label: 'Next part of the window',
     section: 'shortcuts',
-    group: 'Moving around',
-    help: 'Moves the keyboard from the top bar to SoundCloud’s page, then the lyrics pane and the player buttons when they’re open.'
+    group: 'moving'
   },
   'shortcuts.focusPrevious': {
     kind: 'keys',
     default: 'Shift+F6',
-    label: 'Previous part of the window',
     section: 'shortcuts',
-    group: 'Moving around',
-    help: 'The same parts of the window, the other way round.'
+    group: 'moving'
   },
   'shortcuts.openSettings': {
     kind: 'keys',
     default: 'CommandOrControl+,',
-    label: 'Open or close Settings',
     section: 'shortcuts',
-    group: 'Settings',
-    help: 'From anywhere in the window, as in most apps.'
+    group: 'settings'
   },
   'shortcuts.searchSettings': {
     kind: 'keys',
     default: 'CommandOrControl+F',
-    label: 'Search settings',
     section: 'shortcuts',
-    group: 'Settings',
-    help: 'Finds a setting by its name or what it does. Works while Settings is open.'
+    group: 'settings'
   },
 
   // On by default, unlike the filter-list blocker below. This one is a single request to a
@@ -619,12 +512,8 @@ export const SETTINGS = {
   'advanced.blockAudioAds': {
     kind: 'boolean',
     default: true,
-    label: 'Skip the audio ads between tracks',
     section: 'advanced',
-    group: 'Ad blocking',
-    help:
-      'Stops the audio ads between tracks from loading; one already playing finishes. ' +
-      'Works without the blocker below.'
+    group: 'adBlocking'
   },
 
   // Off by default, deliberately. v0.7.x fetched 14 filter lists at every launch inside a
@@ -635,31 +524,23 @@ export const SETTINGS = {
   'advanced.adBlocker': {
     kind: 'boolean',
     default: false,
-    label: 'Block other ads and trackers',
     section: 'advanced',
-    group: 'Ad blocking',
+    group: 'adBlocking',
     // `reload`, unlike the audio-ad setting above. This one governs scripts rather than one
     // endpoint: switching it ON cannot unload trackers the page has already run, and
     // switching it OFF cannot fetch back what was blocked earlier in the document's life —
     // so a page that loaded while blocking was on stays degraded until it is reloaded. That
     // OFF direction is the one users hit, because turning the blocker off is exactly what
     // someone does when a page looks broken.
-    applies: 'reload',
-    help:
-      'Blocks display ads and tracking scripts. Sign-in, SoundCloud’s bot check and ' +
-      'playback are never blocked.'
+    applies: 'reload'
   },
 
   'advanced.hardwareAcceleration': {
     kind: 'boolean',
     default: true,
-    label: 'Hardware acceleration',
     section: 'advanced',
-    group: 'Performance',
-    applies: 'restart',
-    help:
-      'Lets the graphics card draw the window; Glass and MilkDrop need it. Turn it off only ' +
-      'if the window flickers or stays blank.'
+    group: 'performance',
+    applies: 'restart'
   }
 } as const satisfies Record<string, SettingDef>
 
@@ -668,8 +549,8 @@ export type SettingKey = keyof typeof SETTINGS
 /*
  * ─────────────────────────────────────────────────────────────────────────────
  * You do not need to read or change anything below to add a setting.
- * Add an entry to SETTINGS above and you are done — the type, the settings form
- * and the validation all follow automatically.
+ * Add an entry to SETTINGS above, its words to en.json, and you are done — the type,
+ * the settings form and the validation all follow automatically.
  *
  * The two types below are what makes that true. They are the only clever code in
  * this file, and they are worth it: the alternative is hand-writing the `Settings`

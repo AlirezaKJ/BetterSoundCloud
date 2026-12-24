@@ -1,3 +1,4 @@
+import { t } from './language'
 import type { PluginAction, PluginStatus } from './plugin-api'
 import { formatGains, parseGains, snapGain } from './equaliser'
 import { OCTAVE, formatSemitones, parseSemitones } from './pitch'
@@ -73,19 +74,19 @@ export function isAvailable(permission: Permission): boolean {
 export function describePermission(permission: Permission): string {
   switch (permission.kind) {
     case 'nowPlaying':
-      return 'See what you’re playing'
+      return t('pluginsPage.permission.nowPlaying')
     case 'secrets':
-      return 'Keep secrets on this computer, encrypted'
+      return t('pluginsPage.permission.secrets')
     case 'network':
-      return `Connect to ${permission.host}`
+      return t('pluginsPage.permission.network', { host: permission.host })
     case 'browser':
-      return `Open ${permission.host} in your browser`
+      return t('pluginsPage.permission.browser', { host: permission.host })
     case 'audio':
-      return 'Change how SoundCloud sounds'
+      return t('pluginsPage.permission.audio')
     case 'downloads':
-      return 'Save files to your Downloads folder'
+      return t('pluginsPage.permission.downloads')
     case 'page':
-      return 'Run code inside SoundCloud’s page — not available to plugins yet'
+      return t('pluginsPage.permission.page')
   }
 }
 
@@ -228,6 +229,45 @@ export function readManifest(raw: unknown, folder: string): ManifestResult {
       permissions,
       settings
     }
+  }
+}
+
+/**
+ * The manifest with its words in the user's language. `text` finds one by its key ("name",
+ * "settings.curve.help", "settings.curve.presets.Bass boost") or answers null, and what it does not
+ * have stays as plugin.json says it.
+ */
+export function translateManifest(
+  manifest: PluginManifest,
+  text: (key: string) => string | null
+): PluginManifest {
+  const settings = manifest.settings.map((setting): PluginSetting => {
+    const key = `settings.${setting.key}`
+    const words = {
+      label: text(`${key}.label`) ?? setting.label,
+      help: text(`${key}.help`) ?? setting.help
+    }
+    if (setting.kind === 'choice') {
+      const options = setting.options.map((option) => ({
+        ...option,
+        label: text(`${key}.options.${option.value}`) ?? option.label
+      }))
+      return { ...setting, ...words, options }
+    }
+    if (setting.kind === 'equaliser') {
+      const presets = setting.presets.map((preset) => ({
+        ...preset,
+        name: text(`${key}.presets.${preset.name}`) ?? preset.name
+      }))
+      return { ...setting, ...words, presets }
+    }
+    return { ...setting, ...words }
+  })
+  return {
+    ...manifest,
+    name: text('name') ?? manifest.name,
+    description: text('description') ?? manifest.description,
+    settings
   }
 }
 

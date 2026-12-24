@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { runPlugin } from './plugin-sandbox'
 import type { Bridge, PluginStart } from './plugin-sandbox'
+import type { PluginWords } from './plugin-words'
 
 /*
  * The sandbox, with real plugin scripts. What these pin is what a plugin author can rely on —
@@ -23,9 +24,49 @@ function bridge(overrides: Partial<Bridge> = {}) {
   return { fake, logs }
 }
 
+/** A plugin translated into Russian in part, as main hands its texts over. */
+const WORDS: PluginWords = [
+  {
+    code: 'ru',
+    texts: { hello: 'Привет, {name}', queued_one: '{count} трек', queued_few: '{count} трека' }
+  },
+  { code: 'en', texts: { hello: 'Hello, {name}', bye: 'Bye', queued_other: '{count} tracks' } }
+]
+
 function plugin(code: string, permissions: string[] = []): PluginStart {
-  return { id: 'test', version: '1.0.0', code, filename: 'test.js', permissions, settings: {} }
+  return {
+    id: 'test',
+    version: '1.0.0',
+    code,
+    filename: 'test.js',
+    words: WORDS,
+    permissions,
+    settings: {}
+  }
 }
+
+describe('bsc.t', () => {
+  it('finds the plugin’s own texts: in the app’s language, then in English, then the key', async () => {
+    const { fake, logs } = bridge()
+    await runPlugin(
+      plugin(`module.exports = { activate(bsc) {
+        bsc.log(bsc.language)
+        bsc.log(bsc.t('hello', { name: 'Аня' }))
+        bsc.log(bsc.t('queued', { count: 3 }))
+        bsc.log(bsc.t('bye'))
+        bsc.log(bsc.t('no.such.text'))
+      } }`),
+      fake
+    )
+    expect(logs).toEqual([
+      'info: ru',
+      'info: Привет, Аня',
+      'info: 3 трека',
+      'info: Bye',
+      'info: no.such.text'
+    ])
+  })
+})
 
 afterEach(() => {
   vi.useRealTimers()

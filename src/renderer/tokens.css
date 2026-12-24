@@ -155,6 +155,15 @@ input[type='range']::-webkit-slider-runnable-track {
   );
 }
 
+/* Written from right to left, Chromium turns the slider round, so the rule fills from the right. */
+input[type='range']:dir(rtl)::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to left,
+    var(--bsc-accent) var(--bsc-range-fill, 0%),
+    var(--bsc-text-disabled) var(--bsc-range-fill, 0%)
+  );
+}
+
 input[type='range']::-webkit-slider-thumb {
   width: 12px;
   height: 12px;

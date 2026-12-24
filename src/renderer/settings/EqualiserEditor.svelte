@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { t } from '@shared/language'
   import { chainResponseDb, headroomDb } from '@shared/audio'
   import {
     bandLabel,
@@ -117,10 +118,10 @@
       const left = xs[i] ?? 0
       const right = xs[i + 1] ?? 0
       if (x <= right || i === xs.length - 2) {
-        const t = right > left ? (x - left) / (right - left) : 0
+        const along = right > left ? (x - left) / (right - left) : 0
         const low = Math.log(bands[i] ?? 20)
         const high = Math.log(bands[i + 1] ?? 20000)
-        return Math.exp(low + t * (high - low))
+        return Math.exp(low + along * (high - low))
       }
     }
     return bands[0] ?? 1000
@@ -235,18 +236,21 @@
 
   /** How a screen reader says a point's value. */
   function spoken(gain: number): string {
-    if (gain === 0) return '0 decibels'
-    return `${gain > 0 ? 'plus' : 'minus'} ${Math.abs(gain)} decibels`
+    const decibels = Math.abs(gain)
+    if (gain === 0) return t('pluginEditors.equaliser.decibels', { decibels })
+    return gain > 0
+      ? t('pluginEditors.equaliser.plusDecibels', { decibels })
+      : t('pluginEditors.equaliser.minusDecibels', { decibels })
   }
 </script>
 
 <div class="equaliser" role="group" aria-labelledby={labelledBy} data-bsc-equaliser>
   <div class="bar">
     <label class="preset">
-      <span>Preset</span>
+      <span>{t('pluginEditors.equaliser.preset')}</span>
       <select value={preset ?? ''} onchange={(e) => choosePreset(e.currentTarget.value)}>
         {#if preset === null}
-          <option value="" disabled>Custom</option>
+          <option value="" disabled>{t('pluginEditors.equaliser.custom')}</option>
         {/if}
         {#each presets as option (option.name)}
           <option value={option.name}>{option.name}</option>
@@ -254,11 +258,12 @@
       </select>
     </label>
     <button type="button" disabled={flat} onclick={() => setAll(bands.map(() => 0))}
-      >Reset</button
+      >{t('common.reset')}</button
     >
   </div>
 
-  <div class="graph">
+  <!-- A graph reads from low to high, left to right, in every language. -->
+  <div class="graph" dir="ltr">
     <div class="scale" aria-hidden="true">
       <span style:top="{yOf(range)}px">{gainLabel(range)}</span>
       <span style:top="{yOf(0)}px">0</span>
@@ -333,7 +338,7 @@
 
   {#if headroom > 0}
     <p class="note">
-      Everything plays {headroom.toFixed(1)} dB quieter, to make room for the boost without distortion.
+      {t('pluginEditors.equaliser.quieter', { decibels: headroom.toFixed(1) })}
     </p>
   {/if}
 </div>

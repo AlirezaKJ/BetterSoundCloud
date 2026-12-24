@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * The full-screen showcase: what can be decided about it without a window.
  *
@@ -245,7 +247,9 @@ export type ShowcaseVolumeLevel = { level: number; muted: boolean } | null
 /** "62%", or "Muted". */
 export function volumeLabel(volume: ShowcaseVolumeLevel): string {
   if (!volume) return ''
-  return volume.muted ? 'Muted' : `${Math.round(Math.min(1, Math.max(0, volume.level)) * 100)}%`
+  return volume.muted
+    ? t('showcase.muted')
+    : `${Math.round(Math.min(1, Math.max(0, volume.level)) * 100)}%`
 }
 
 /** Whole seconds as a clock, the way SoundCloud writes it: `3:07`, or `1:02:30` past an hour. */

@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["src/preload/**/*.ts", "src/shared/**/*.ts"],
+  "include": ["src/preload/**/*.ts", "src/shared/**/*.ts", "resources/languages/en.json"],
   "compilerOptions": {
     "composite": true,
     // Preload is the one hybrid context: it imports from `electron` and it touches the

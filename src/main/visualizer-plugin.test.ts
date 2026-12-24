@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { runPlugin } from './plugin-sandbox'
+import { builtInWords } from './plugin-words'
 import type { Bridge } from './plugin-sandbox'
 import type { PluginStatus } from '@shared/plugin-api'
 import { readManifest } from '@shared/plugins'
@@ -35,6 +36,7 @@ async function run(
   const plugin = await runPlugin(
     {
       id: 'visualizer',
+      words: builtInWords('visualizer'),
       version: '1.1.0',
       code: CODE,
       filename: 'visualizer/index.js',
@@ -181,7 +183,7 @@ describe('the Visualizer plugin', () => {
     expect(last()?.detail).toBe('It shows above the player while music plays.')
     plugin.settings({ showcase: 'bars', strip: 'bars', view: 'wave' })
     expect(last()?.detail).toBe(
-      'It shows in the full-screen view, above the player and in its own view while music plays.'
+      'It shows in the full-screen view, above the player, and in its own view while music plays.'
     )
     const message =
       'SoundCloud’s sound couldn’t be captured (NotAllowedError), so SoundCloud plays as normal.'

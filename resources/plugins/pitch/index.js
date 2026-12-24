@@ -69,32 +69,39 @@ function apply(value) {
   showStatus()
 }
 
-/** "2 semitones higher", "an octave lower". */
-function shiftWords() {
-  const steps = Math.abs(semitones)
-  const way = semitones > 0 ? 'higher' : 'lower'
-  if (steps === 12) return `an octave ${way}`
-  return `${steps} ${steps === 1 ? 'semitone' : 'semitones'} ${way}`
+/**
+ * "Everything SoundCloud plays is 2 semitones higher.": a whole sentence for each direction, since
+ * a sentence put together from pieces cannot be translated. `count` picks its plural form.
+ *
+ * @param {PluginApi} bsc
+ */
+function shiftWords(bsc) {
+  const count = Math.abs(semitones)
+  if (count === 12) {
+    return semitones > 0 ? bsc.t('status.on.octaveHigher') : bsc.t('status.on.octaveLower')
+  }
+  return semitones > 0
+    ? bsc.t('status.on.higher', { count })
+    : bsc.t('status.on.lower', { count })
 }
 
-/** The line under the plugin in settings. */
+/** The line under the plugin in settings, in the user's language (`bsc.t`). */
 function showStatus() {
   if (!api) return
+  const { t } = api
   if (semitones === 0) {
-    api.status.set({
-      lead: 'Original key',
-      detail: 'Move the marker to play everything higher or lower.'
-    })
+    api.status.set({ lead: t('status.original.state'), detail: t('status.original.rest') })
     return
   }
   switch (engine.state) {
     case 'running':
-      api.status.set({ lead: 'On', detail: `Everything SoundCloud plays is ${shiftWords()}.` })
+      api.status.set({ lead: t('status.on.state'), detail: shiftWords(api) })
       return
     case 'stopped':
-      api.status.set({ lead: 'Not working', problem: engine.message })
+      // The engine's reason comes from the app, in the user's language already.
+      api.status.set({ lead: t('status.stopped'), problem: engine.message })
       return
     default:
-      api.status.set({ lead: 'Starting…' })
+      api.status.set({ lead: t('status.starting') })
   }
 }

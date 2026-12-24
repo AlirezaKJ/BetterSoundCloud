@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { app, Menu, Tray } from 'electron'
+import { t } from '@shared/language'
 import { getNowPlaying, onNowPlayingChange } from './now-playing'
 import type { PlaybackAction } from './playback'
 
@@ -28,17 +29,25 @@ function buildMenu(showWindow: () => void, controls: Controls): Menu {
   const nowPlaying = getNowPlaying()
   const canPlay = controls.ready() && nowPlaying !== null
   return Menu.buildFromTemplate([
-    { label: 'Show BetterSoundCloud', click: showWindow },
+    { label: t('tray.show'), click: showWindow },
     { type: 'separator' },
     {
-      label: nowPlaying?.playing ? 'Pause' : 'Play',
+      label: nowPlaying?.playing ? t('common.pause') : t('common.play'),
       enabled: canPlay,
       click: () => controls.press('playPause')
     },
-    { label: 'Next track', enabled: canPlay, click: () => controls.press('next') },
-    { label: 'Previous track', enabled: canPlay, click: () => controls.press('previous') },
+    {
+      label: t('common.nextTrack'),
+      enabled: canPlay,
+      click: () => controls.press('next')
+    },
+    {
+      label: t('common.previousTrack'),
+      enabled: canPlay,
+      click: () => controls.press('previous')
+    },
     { type: 'separator' },
-    { label: 'Quit', click: () => app.quit() }
+    { label: t('tray.quit'), click: () => app.quit() }
   ])
 }
 

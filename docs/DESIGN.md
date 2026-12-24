@@ -1252,6 +1252,24 @@ true })`, because a view last used with the mouse draws no ring for a plain `foc
   defaults under "Moving around", Ctrl+, and Ctrl+F under "Settings". Whatever is set there is
   what moves focus, opens Settings and searches it; this section names the defaults.
 
+### Languages
+
+Every text comes from `resources/languages/<code>.json` ([TRANSLATING.md](TRANSLATING.md)), and a
+translation is often a third longer than the English, so **a control grows with its words**: no
+fixed widths on buttons, and a line that cannot grow ends in an ellipsis.
+
+- **The language row** (Settings → General, `LanguageStatus.svelte`): a dropdown of "System (…)" and
+  every language in its own name, "(yours)" after a file from the user's folder. Under it, the
+  status line's shape for a language that is not complete or is the user's own ("780 of 783 texts
+  translated. The rest shows in English."), what is wrong with the file in Ink, one line each, and
+  "Open languages folder" with the guide's link.
+- **From right to left**, our panels turn round: layout is written with start and end, never left
+  and right. Arrows that mean "onward" turn too.
+- **What never turns**, because it is not reading order: our bar, the window buttons and the player
+  buttons, which line up with SoundCloud's page; the equaliser's graph and the pitch ruler, low to
+  high; progress, clocks and playback buttons; key chips. Lyrics and track titles follow their own
+  script.
+
 ### Forced colours
 
 In a Windows contrast theme the system's colours replace ours. `tokens.css` maps every token to

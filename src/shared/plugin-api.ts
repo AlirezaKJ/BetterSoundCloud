@@ -30,6 +30,15 @@ export type PluginApi = {
   log(...values: unknown[]): void
   warn(...values: unknown[]): void
 
+  /** The language BetterSoundCloud speaks, as a code: "en", "ru", "pt-BR". */
+  readonly language: string
+  /**
+   * One of the plugin's own texts in that language, from its `languages/<code>.json`, or from its
+   * `languages/en.json` where that has none, or the key itself where neither has. `values` fill
+   * the text's {placeholders}; `count` also picks its plural form (`queued_one`, `queued_other`).
+   */
+  t(key: string, values?: Record<string, string | number>): string
+
   /** What SoundCloud is playing. Needs the `nowPlaying` permission. */
   readonly nowPlaying: {
     get(): Promise<NowPlaying | null>

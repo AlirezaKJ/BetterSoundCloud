@@ -2,22 +2,31 @@
   import { onMount } from 'svelte'
   import changelog from '../../../CHANGELOG.md?raw'
   import logoUrl from '../../../resources/logo.svg?url'
+  import { t } from '@shared/language'
   import { changelogEntry } from '@shared/changelog'
   import type { ChangelogEntry, Inline } from '@shared/changelog'
+  import Sentence from '../lib/Sentence.svelte'
   import UpdateStatus from './UpdateStatus.svelte'
 
   /*
    * Settings → About (chosen by the maintainer, 2026-11-14, as Microsoft's settings guidance
    * recommends one): the app, its version and whether it is up to date, where to report a problem,
    * what changed in this version, and what it is built from. "What's new" is this version's entry
-   * of CHANGELOG.md, the same text as its release notes on GitHub, bundled at build time.
+   * of CHANGELOG.md, the same text as its release notes on GitHub, bundled at build time; it is
+   * written in English, whatever the app's language.
    */
 
   const REPOSITORY = 'https://github.com/AlirezaKJ/BetterSoundCloud'
 
   let version = $state('')
   const meta = $derived(
-    [version && `Version ${version}`, 'MIT licence', 'by AlirezaKJ'].filter(Boolean).join(' · ')
+    [
+      version && t('about.version', { version }),
+      t('about.licence'),
+      t('about.author', { name: 'AlirezaKJ' })
+    ]
+      .filter(Boolean)
+      .join(' · ')
   )
   const entry = $derived<ChangelogEntry | null>(
     version ? changelogEntry(changelog, version, REPOSITORY) : null
@@ -39,6 +48,13 @@
       >{:else}{part.text}{/if}{/each}
 {/snippet}
 
+<!-- A link to the project's pages, inside a sentence of the language file. -->
+{#snippet link(page: string, words: string)}<a
+    href={`${REPOSITORY}/${page}`}
+    target="_blank"
+    rel="noreferrer">{words}</a
+  >{/snippet}
+
 <div class="app" data-bsc-about>
   <img src={logoUrl} alt="" width="57" height="36" />
   <div>
@@ -52,23 +68,23 @@
 <p class="links" data-bsc-about-links>
   <a href={REPOSITORY} target="_blank" rel="noreferrer">GitHub</a>
   <span aria-hidden="true">·</span>
-  <a href={`${REPOSITORY}/issues`} target="_blank" rel="noreferrer">Report a problem</a>
+  {@render link('issues', t('about.report'))}
   <span aria-hidden="true">·</span>
-  <a href={`${REPOSITORY}/releases`} target="_blank" rel="noreferrer">Every version’s notes</a>
+  {@render link('releases', t('about.everyVersion'))}
 </p>
 
 <!-- The first-run welcome, again: its questions are all settings, so nothing here is lost. -->
 <div class="welcome" data-bsc-about-welcome>
   <button type="button" onclick={() => window.bsc.openOnboarding()}
-    >Show the welcome again</button
+    >{t('about.welcomeAgain')}</button
   >
 </div>
 
 <h2 class="group" data-bsc-about-whats-new>
-  {version ? `What’s new in ${version}` : 'What’s new'}
+  {version ? t('about.whatsNewIn', { version }) : t('about.whatsNew')}
 </h2>
 {#if entry}
-  <div class="notes">
+  <div class="notes" lang="en" dir="ltr">
     {#each entry.blocks as block, i (i)}
       {#if block.kind === 'heading'}
         <h3>{@render inline(block.parts)}</h3>
@@ -81,19 +97,20 @@
   </div>
 {:else if version}
   <p class="help">
-    This version’s notes aren’t in the app. They are on
-    <a href={`${REPOSITORY}/releases`} target="_blank" rel="noreferrer">GitHub</a>.
+    <Sentence text={t('about.notesElsewhere')}>
+      {#snippet element(words: string)}{@render link('releases', words)}{/snippet}
+    </Sentence>
   </p>
 {/if}
 
-<h2 class="group">Built with</h2>
+<h2 class="group">{t('about.builtWith')}</h2>
 <p class="help">
-  Electron, in Castlabs’ build for Widevine, and Svelte. It ships Butterchurn with its MilkDrop
-  presets, and Signalsmith Stretch for Pitch, each under its own licence, which comes with the
-  app and is on
-  <a href={`${REPOSITORY}/tree/main/resources/licenses`} target="_blank" rel="noreferrer"
-    >GitHub</a
-  >.
+  <Sentence text={t('about.builtWithWhat')}>
+    {#snippet element(words: string)}{@render link(
+        'tree/main/resources/licenses',
+        words
+      )}{/snippet}
+  </Sentence>
 </p>
 
 <style>
@@ -191,14 +208,14 @@
   /* A list item: the system's 6×1 dash as its mark, as the plugin rows list permissions. */
   .notes .item {
     position: relative;
-    padding-left: 16px;
+    padding-inline-start: 16px;
   }
 
   .notes .item::before {
     content: '';
     position: absolute;
     top: 0.72em;
-    left: 2px;
+    inset-inline-start: 2px;
     width: 6px;
     height: 1px;
     background: currentcolor;

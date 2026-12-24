@@ -60,7 +60,10 @@ const contentListens = contentChannels('ipcRenderer\\.on')
 
 const handled = channels(MAIN, 'ipcMain\\.(?:on|handle|once)')
 const pushed = new Set(channels(MAIN, '\\.send'))
-const asked = new Set([...channels(CHROME, 'ipcRenderer\\.(?:send|invoke)'), ...contentSends])
+const asked = new Set([
+  ...channels(CHROME, 'ipcRenderer\\.(?:send|sendSync|invoke)'),
+  ...contentSends
+])
 const listened = new Set([
   ...channels(CHROME, '(?:subscribe|ipcRenderer\\.on)'),
   ...contentListens

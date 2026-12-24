@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * Shaping SoundCloud's sound (CLAUDE.md §21): what a filter is, what it does to each frequency,
  * and what the audio engine says about itself. Pure, so the plugin sandbox, main, the audio view
@@ -280,21 +282,25 @@ export type AudioEngineState =
 
 /** One sentence for a stopped engine, written for the plugin's status line. */
 export function describeAudioStop(reason: AudioStopReason, detail = ''): string {
-  const tryAgain = 'Turn this plugin off and on to try again.'
   switch (reason) {
     case 'safe-mode':
-      return 'Off while BetterSoundCloud runs in safe mode. SoundCloud plays as normal.'
+      return t('audio.stopped.safeMode')
     case 'capture-failed':
-      return `Couldn’t take SoundCloud’s sound${detail ? ` (${detail})` : ''}, so SoundCloud plays as normal. ${tryAgain}`
+      return withDetail(t('audio.stopped.captureFailed'), detail)
     case 'pitch-failed':
       // Every plugin with the permission reads this, so it names Pitch rather than "this plugin":
       // turning Pitch off is also what lets the Equaliser work again (main/audio.ts, reconcile).
-      return `The pitch shifter couldn’t start${detail ? ` (${detail})` : ''}, so SoundCloud plays as normal. Turn Pitch off and on to try again.`
+      return withDetail(t('audio.stopped.pitchFailed'), detail)
     case 'no-sound':
-      return `No sound reached it from SoundCloud, so it stepped aside and SoundCloud plays as normal. ${tryAgain}`
+      return t('audio.stopped.noSound')
     case 'crashed':
-      return `It stopped unexpectedly twice, so it stepped aside and SoundCloud plays as normal. ${tryAgain}`
+      return t('audio.stopped.crashed')
   }
+}
+
+/** Chromium's own words for a failure, in English, after ours: for a bug report. */
+function withDetail(text: string, detail: string): string {
+  return detail ? `${text} (${detail})` : text
 }
 
 /*

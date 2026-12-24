@@ -30,6 +30,7 @@
     "dist:mac": "npm run build && electron-builder --mac",
     "dist:linux": "npm run build && electron-builder --linux",
     "smoke:packaged": "node scripts/smoke-packaged.mjs",
+    "languages": "node scripts/languages.mjs",
     "todo": "node scripts/todo-overview.mjs --open"
   },
   "dependencies": {

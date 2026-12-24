@@ -7,6 +7,7 @@
  * any order, ignoring case and accents: "tray minimize" finds "Minimize to tray on close".
  */
 
+import { t } from './language'
 import { SECTIONS } from './settings-schema'
 import type { Section } from './settings-schema'
 
@@ -115,46 +116,47 @@ export function searchSettings(entries: readonly SearchEntry[], query: string): 
 
 /**
  * What Settings shows that is not a setting in the schema: buttons and keys drawn by their own
- * components. Their names are the ones on screen (a test reads the components to keep it so);
- * the text is a short summary of the row, for finding it, not a copy of its explanation.
+ * components. Their names are the texts those components show (a test reads the components to
+ * keep it so); the text is a short summary of the row, for finding it, not a copy of its
+ * explanation.
  */
-export const OTHER_ENTRIES: readonly SearchEntry[] = [
-  {
-    section: 'advanced',
-    name: 'Import browser sign-in',
-    text: 'Sign in with the account you use in your browser, from a cookie export of soundcloud.com.',
-    target: '[data-bsc-browser-session]'
-  },
-  {
-    section: 'advanced',
-    name: 'Reset settings',
-    text: 'Puts every setting outside Plugins back to its default.',
-    target: attributeSelector('data-bsc-settings-reset', 'settings')
-  },
-  {
-    section: 'advanced',
-    name: 'Clear cache and site data',
-    text:
-      'Signs you out of SoundCloud. Try this first if SoundCloud keeps saying you’ve been ' +
-      'blocked, or its page won’t load properly.',
-    target: attributeSelector('data-bsc-settings-reset', 'site-data')
-  },
-  {
-    section: 'about',
-    name: 'What’s new',
-    text: 'What changed in this version: its release notes.',
-    target: '[data-bsc-about-whats-new]'
-  },
-  {
-    section: 'about',
-    name: 'Show the welcome again',
-    text: 'The first-run questions again: ads, the look, Discord and Last.fm, startup, sign-in.',
-    target: '[data-bsc-about-welcome]'
-  },
-  {
-    section: 'about',
-    name: 'Report a problem',
-    text: 'Open the project’s issues on GitHub. Also the version you have, and its updates.',
-    target: '[data-bsc-about-links]'
-  }
-]
+export function otherEntries(): SearchEntry[] {
+  return [
+    {
+      section: 'advanced',
+      name: t('signInImport.title'),
+      text: t('signInImport.summary'),
+      target: '[data-bsc-browser-session]'
+    },
+    {
+      section: 'advanced',
+      name: t('reset.settings.title'),
+      text: t('reset.settings.help'),
+      target: attributeSelector('data-bsc-settings-reset', 'settings')
+    },
+    {
+      section: 'advanced',
+      name: t('reset.siteData.title'),
+      text: t('reset.siteData.help'),
+      target: attributeSelector('data-bsc-settings-reset', 'site-data')
+    },
+    {
+      section: 'about',
+      name: t('about.whatsNew'),
+      text: t('about.whatsNewSummary'),
+      target: '[data-bsc-about-whats-new]'
+    },
+    {
+      section: 'about',
+      name: t('about.welcomeAgain'),
+      text: t('about.welcomeAgainSummary'),
+      target: '[data-bsc-about-welcome]'
+    },
+    {
+      section: 'about',
+      name: t('about.report'),
+      text: t('about.reportSummary'),
+      target: '[data-bsc-about-links]'
+    }
+  ]
+}

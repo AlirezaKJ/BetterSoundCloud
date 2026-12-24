@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
+  import { settingHelp, settingLabel } from '@shared/setting-words'
   import { SETTINGS } from '@shared/settings-schema'
   import type { SettingKey, Settings } from '@shared/settings-schema'
   import { backgroundSource } from '@shared/themes'
@@ -21,16 +23,16 @@
   type Source = Settings['appearance.background']
 
   const SOURCES: readonly { value: Source; name: string; help: string }[] = [
-    { value: 'none', name: 'None', help: 'SoundCloud’s page as it is.' },
+    { value: 'none', name: t('background.none.name'), help: t('background.none.help') },
     {
       value: 'artwork',
-      name: 'The playing track’s artwork',
-      help: 'Changes with every track; nothing shows while nothing is playing.'
+      name: t('background.artwork.name'),
+      help: t('background.artwork.help')
     },
     {
       value: 'picture',
-      name: 'A picture of your own',
-      help: 'A JPEG or PNG from this computer.'
+      name: t('background.picture.name'),
+      help: t('background.picture.help')
     }
   ]
 
@@ -51,7 +53,9 @@
 
   /** The selected theme, when it needs a background; null otherwise. */
   const needing = $derived(
-    themes.find((t) => t.id === values?.['appearance.theme'] && t.needsBackground) ?? null
+    themes.find(
+      (theme) => theme.id === values?.['appearance.theme'] && theme.needsBackground
+    ) ?? null
   )
   /** Glass is on (Windows): it is the background, so this one is not drawn (main/index.ts). */
   const glassOn = $derived(
@@ -65,7 +69,7 @@
   /** What the chosen tile does, or why None cannot be chosen, under the tiles. */
   const chosenHelp = $derived(
     needing && !glassOn
-      ? `Not with ${needing.name}: the theme is made to sit on a background, so it shows the playing track’s artwork instead.`
+      ? t('background.themeNeedsOne', { theme: needing.name })
       : (SOURCES.find((option) => option.value === source)?.help ?? '')
   )
 
@@ -119,11 +123,13 @@
 </script>
 
 {#if values}
-  <h2 class="group" id="background-group" data-bsc-background-heading>Background</h2>
-  <p class="intro">{SETTINGS['appearance.background'].help}</p>
+  <h2 class="group" id="background-group" data-bsc-background-heading>
+    {settingLabel('appearance.background')}
+  </h2>
+  <p class="intro">{settingHelp('appearance.background')}</p>
   {#if glassOn}
     <p class="intro" role="status" data-bsc-background-glass>
-      Off while Glass is on: the glass is the background. Turn Glass off, above, to use one.
+      {t('background.offWithGlass')}
     </p>
   {/if}
 
@@ -153,7 +159,9 @@
               <img class="behind" src={image} alt="" referrerpolicy="no-referrer" />
             {:else if option.value !== 'none'}
               <span class="missing"
-                >{option.value === 'artwork' ? 'Nothing playing' : 'No picture yet'}</span
+                >{option.value === 'artwork'
+                  ? t('background.nothingPlaying')
+                  : t('background.noPicture')}</span
               >
             {/if}
             <svg viewBox="0 0 120 76" aria-hidden="true">
@@ -175,18 +183,19 @@
   <div class="chooser">
     <!-- Not while Glass is on: choosing also selects the picture, which would not show. -->
     <button type="button" disabled={choosing || glassOn} onclick={choosePicture}>
-      {thumbnail ? 'Choose another picture…' : 'Choose a picture…'}
+      {thumbnail ? t('background.chooseAnother') : t('background.choose')}
     </button>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   </div>
 
   {#each SLIDERS as slider (slider.key)}
     {@const def = SETTINGS[slider.key]}
+    {@const help = settingHelp(slider.key)}
     {@const shown = dragging?.key === slider.key ? dragging.value : values[slider.key]}
     <div class="slider" class:off={source === 'none'} data-bsc-setting={slider.key}>
       <div class="label">
-        <label for={slider.key}>{def.label}</label>
-        {#if 'help' in def && def.help}<p class="help">{def.help}</p>{/if}
+        <label for={slider.key}>{settingLabel(slider.key)}</label>
+        {#if help}<p class="help">{help}</p>{/if}
       </div>
       <input
         id={slider.key}
@@ -313,7 +322,7 @@
   }
 
   .tile-name {
-    padding-left: 5px;
+    padding-inline-start: 5px;
     font-size: 13px;
     color: var(--bsc-text-secondary);
   }
@@ -418,7 +427,7 @@
   output {
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     color: var(--bsc-text-secondary);
   }
 

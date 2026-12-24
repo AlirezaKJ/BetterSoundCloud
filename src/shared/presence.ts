@@ -1,3 +1,4 @@
+import { t } from './language'
 import type { NowPlaying } from './now-playing'
 
 /**
@@ -56,10 +57,10 @@ export const PRESENCE_LOGO = 'bw-icon-bordered-white'
  * 2026-11-18. Every release up to 0.9.0 links its old address, bsc.akjstud.io, which redirects
  * there, so that address has to keep redirecting while those versions are still in use.
  */
-const PROJECT_BUTTON = {
-  label: 'Get BetterSoundCloud',
-  url: 'https://bsc.akj.studio/'
-}
+const PROJECT_URL = 'https://bsc.akj.studio/'
+
+/** Discord rejects a whole update whose button says more than this, so a translation is cut. */
+const MAX_BUTTON = 32
 
 /** Discord rejects a text field shorter than 2 or longer than 128 characters. */
 const MIN_TEXT = 2
@@ -104,7 +105,8 @@ export function buildActivity(
   }
 
   // A paused track has no position worth drawing: a bar that does not move reads as wrong.
-  const state = playing ? artist : artist ? `${artist} · Paused` : 'Paused'
+  const paused = artist ? t('discord.card.pausedBy', { artist }) : t('discord.card.paused')
+  const state = playing ? artist : paused
   if (state) activity.state = fit(state)
 
   if (playing) {
@@ -115,11 +117,14 @@ export function buildActivity(
   // Shown to everyone looking at the profile — Discord hides buttons from the user themselves.
   // Two is Discord's limit. The track comes first: it is what someone looking at the card most
   // likely wants. `url` is already a clean https soundcloud.com link (see readNowPlaying).
-  activity.buttons = url
-    ? [{ label: 'Listen on SoundCloud', url }, PROJECT_BUTTON]
-    : [PROJECT_BUTTON]
+  const getApp = button(t('discord.card.getApp'), PROJECT_URL)
+  activity.buttons = url ? [button(t('discord.card.listen'), url), getApp] : [getApp]
 
   return activity
+}
+
+function button(label: string, url: string): { label: string; url: string } {
+  return { label: Array.from(label).slice(0, MAX_BUTTON).join(''), url }
 }
 
 /**
@@ -205,6 +210,17 @@ export type PresenceStatusMessage = {
   canRetry: boolean
 }
 
+/** What the card shows, as one sentence: each has its own text, since word order differs. */
+function showingWords(track: { title: string; artist: string; paused: boolean }): string {
+  const { title, artist, paused } = track
+  if (artist) {
+    return paused
+      ? t('discord.showingPausedBy', { title, artist })
+      : t('discord.showingBy', { title, artist })
+  }
+  return paused ? t('discord.showingPaused', { title }) : t('discord.showing', { title })
+}
+
 /** The words for a status, or null for nothing to show — presence switched off says so itself. */
 export function describePresenceStatus(status: PresenceStatus): PresenceStatusMessage | null {
   switch (status.state) {
@@ -212,27 +228,25 @@ export function describePresenceStatus(status: PresenceStatus): PresenceStatusMe
       return null
 
     case 'connecting':
-      return { lead: 'Looking for Discord…', detail: '', problem: '', canRetry: false }
+      return { lead: t('discord.looking'), detail: '', problem: '', canRetry: false }
 
     case 'connected': {
       const problem = status.refused
-        ? `Discord didn’t accept the last update: ${status.refused}`
+        ? t('discord.updateRefused', { message: status.refused })
         : ''
       if (status.showing) {
-        const { title, artist, paused } = status.showing
-        const by = artist ? ` by ${artist}` : ''
         return {
-          lead: 'Connected',
-          detail: `Showing “${title}”${by}${paused ? ', paused' : ''}.`,
+          lead: t('discord.connected'),
+          detail: showingWords(status.showing),
           problem,
           canRetry: false
         }
       }
       return {
-        lead: 'Connected',
+        lead: t('discord.connected'),
         detail: status.hiddenWhilePaused
-          ? 'Your status is hidden while the track is paused.'
-          : 'Nothing is playing, so nothing is shown.',
+          ? t('discord.hiddenWhilePaused')
+          : t('discord.nothingPlaying'),
         problem,
         canRetry: false
       }
@@ -242,24 +256,22 @@ export function describePresenceStatus(status: PresenceStatus): PresenceStatusMe
       switch (status.reason.kind) {
         case 'not-running':
           return {
-            lead: 'Discord isn’t running',
-            detail:
-              'Open the Discord desktop app on this computer. BetterSoundCloud connects by itself ' +
-              'within a minute.',
+            lead: t('discord.notRunning.state'),
+            detail: t('discord.notRunning.rest'),
             problem: '',
             canRetry: true
           }
         case 'refused':
           return {
-            lead: 'Discord refused the connection',
-            detail: `It said: ${status.reason.message}`,
+            lead: t('discord.refused.state'),
+            detail: t('discord.refused.rest', { message: status.reason.message }),
             problem: '',
             canRetry: true
           }
         case 'lost':
           return {
-            lead: 'Lost the connection to Discord',
-            detail: 'Trying again by itself.',
+            lead: t('discord.lost.state'),
+            detail: t('discord.lost.rest'),
             problem: '',
             canRetry: true
           }

@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * A `pitch` plugin setting: how many semitones to move everything SoundCloud plays, up or down,
  * without changing its speed (the audio engine's pitch stage, src/shared/audio.ts). Shared by
@@ -31,9 +33,14 @@ export function semitoneLabel(semitones: number): string {
  * "Up 2 semitones", "Down 1 semitone", "Up an octave".
  */
 export function semitoneWords(semitones: number): string {
-  if (semitones === 0) return 'Original key'
-  const way = semitones > 0 ? 'Up' : 'Down'
-  const steps = Math.abs(semitones)
-  if (steps === OCTAVE) return `${way} an octave`
-  return `${way} ${steps} ${steps === 1 ? 'semitone' : 'semitones'}`
+  if (semitones === 0) return t('pluginEditors.pitch.original')
+  const count = Math.abs(semitones)
+  if (semitones > 0) {
+    return count === OCTAVE
+      ? t('pluginEditors.pitch.upOctave')
+      : t('pluginEditors.pitch.up', { count })
+  }
+  return count === OCTAVE
+    ? t('pluginEditors.pitch.downOctave')
+    : t('pluginEditors.pitch.down', { count })
 }

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
+  import { t } from '@shared/language'
   import { describePageStatus, hidesPage } from '@shared/page-status'
   import type { PageStatus } from '@shared/page-status'
 
@@ -77,7 +78,7 @@
            readers too. Dismissing a hang dialog means waiting, the choice that loses nothing. -->
       <button
         class="scrim"
-        aria-label="Wait for SoundCloud"
+        aria-label={t('status.unresponsive.dismiss')}
         tabindex="-1"
         onclick={() => window.bsc.pageStatusAction('wait')}
         transition:fade={{ duration: DURATION }}
@@ -99,7 +100,7 @@
 
       {#if message.detail}
         <!-- The technical half, for bug reports. Selectable, so it can be copied. -->
-        <p class="detail">{message.detail}</p>
+        <p class="detail"><bdi>{message.detail}</bdi></p>
       {/if}
 
       {#if message.waiting}

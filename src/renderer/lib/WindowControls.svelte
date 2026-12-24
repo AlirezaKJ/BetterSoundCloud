@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '@shared/language'
+
   /*
    * Minimize / maximize / close, in one place.
    *
@@ -13,13 +15,17 @@
 
 {#if window.bsc.platform !== 'darwin'}
   <div class="controls" data-bsc-window-controls>
-    <button title="Minimize" aria-label="Minimize" onclick={() => window.bsc.minimize()}>
+    <button
+      title={t('windowButtons.minimize')}
+      aria-label={t('windowButtons.minimize')}
+      onclick={() => window.bsc.minimize()}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
     </button>
 
     <button
-      title={maximized ? 'Restore' : 'Maximize'}
-      aria-label={maximized ? 'Restore' : 'Maximize'}
+      title={maximized ? t('windowButtons.restore') : t('windowButtons.maximize')}
+      aria-label={maximized ? t('windowButtons.restore') : t('windowButtons.maximize')}
       onclick={() => window.bsc.maximizeToggle()}
     >
       {#if maximized}
@@ -34,7 +40,12 @@
       {/if}
     </button>
 
-    <button class="close" title="Close" aria-label="Close" onclick={() => window.bsc.close()}>
+    <button
+      class="close"
+      title={t('common.close')}
+      aria-label={t('common.close')}
+      onclick={() => window.bsc.close()}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
     </button>
   </div>

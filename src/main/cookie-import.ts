@@ -1,11 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import type { Session } from 'electron'
-import {
-  NOT_AN_EXPORT,
-  SIGN_IN_COOKIES,
-  parseCookieExport,
-  readSignInCookies
-} from '@shared/sign-in-cookies'
+import { t } from '@shared/language'
+import { SIGN_IN_COOKIES, parseCookieExport, readSignInCookies } from '@shared/sign-in-cookies'
 
 /**
  * "Import browser sign-in" (Settings → Advanced): bring a browser's SoundCloud sign-in into the
@@ -27,10 +23,12 @@ export async function importSignIn(
   file: string,
   now = Date.now() / 1000
 ): Promise<{ imported: number; ignored: number }> {
-  if ((await stat(file)).size > MAX_FILE_BYTES) throw new ImportProblem(NOT_AN_EXPORT)
+  if ((await stat(file)).size > MAX_FILE_BYTES) {
+    throw new ImportProblem(t('signInImport.notAnExport'))
+  }
   // Cookie-Editor's JSON, or the Netscape cookies.txt format (shared/sign-in-cookies.ts).
   const parsed = parseCookieExport(await readFile(file, 'utf8'))
-  if (!parsed) throw new ImportProblem(NOT_AN_EXPORT)
+  if (!parsed) throw new ImportProblem(t('signInImport.notAnExport'))
 
   const result = readSignInCookies(parsed, now)
   if (!result.ok) throw new ImportProblem(result.error)

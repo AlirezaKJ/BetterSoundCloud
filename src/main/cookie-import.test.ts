@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from 'electron'
-import { NOT_AN_EXPORT, NO_SIGN_IN } from '@shared/sign-in-cookies'
+import { t } from '@shared/language'
 
 const files = vi.hoisted(() => ({ text: '', size: 0 }))
 vi.mock('node:fs/promises', () => ({
@@ -55,14 +55,18 @@ describe('importing a browser’s sign-in', () => {
 
   it('changes nothing when the file has no sign-in in it', async () => {
     exportOf([{ domain: '.soundcloud.com', name: '_ga', value: 'x' }])
-    await expect(importSignIn(session, 'export.json', NOW)).rejects.toThrow(NO_SIGN_IN)
+    await expect(importSignIn(session, 'export.json', NOW)).rejects.toThrow(
+      t('signInImport.noSignIn')
+    )
     expect(calls).toEqual([])
   })
 
   it('says a file that is not JSON, or far too big, is not an export', async () => {
     files.text = 'not json'
     files.size = files.text.length
-    await expect(importSignIn(session, 'notes.txt', NOW)).rejects.toThrow(NOT_AN_EXPORT)
+    await expect(importSignIn(session, 'notes.txt', NOW)).rejects.toThrow(
+      t('signInImport.notAnExport')
+    )
 
     exportOf([token])
     files.size = 5_000_000

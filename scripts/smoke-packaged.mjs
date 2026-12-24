@@ -131,6 +131,11 @@ try {
   const header = await view((url) => url.includes('/header/index.html'), 45000)
   check('the app starts and its header loads', header !== null)
   if (!header) throw new Error('no header view')
+  // The checks below read words off the screen, and a new profile speaks the computer's language.
+  check(
+    'it speaks English here, which the checks below read (on another computer, translate them)',
+    (await header.run('window.bsc.language.code')) === 'en'
+  )
 
   // A fresh profile installs the Widevine CDM first, so allow for the download.
   const page = await view((url) => url.startsWith('https://soundcloud.com'), 90000)

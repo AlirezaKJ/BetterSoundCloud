@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
+  import { settingLabel } from '@shared/setting-words'
   import type { ThemeSummary } from '@shared/themes'
 
   /*
@@ -23,9 +25,9 @@
   let problem = $state<{ id: string; message: string } | null>(null)
 
   const missing = $derived(
-    themes !== null && selected !== NONE && !themes.some((t) => t.id === selected)
+    themes !== null && selected !== NONE && !themes.some((theme) => theme.id === selected)
   )
-  const chosen = $derived(themes?.find((t) => t.id === selected) ?? null)
+  const chosen = $derived(themes?.find((theme) => theme.id === selected) ?? null)
 
   onMount(() => {
     // Subscribe first, then read, so no change can slip between the two.
@@ -67,8 +69,8 @@
   }
 
   function origin(theme: ThemeSummary): string {
-    if (theme.overridesBuiltIn) return 'Yours — your copy of a built-in theme'
-    return theme.builtIn ? 'Built in' : 'Yours'
+    if (theme.overridesBuiltIn) return t('themesPage.yourCopy')
+    return theme.builtIn ? t('themesPage.builtIn') : t('themesPage.yours')
   }
 
   function meta(theme: ThemeSummary): string {
@@ -103,10 +105,10 @@
           {#each colours as colour, index (`${colour}-${index}`)}
             <span style:background-color={colour}></span>
           {/each}
-          <span class="band-note">No picture yet</span>
+          <span class="band-note">{t('themesPage.noPicture')}</span>
         </span>
       {:else}
-        <span class="blank" aria-hidden="true">No picture yet</span>
+        <span class="blank" aria-hidden="true">{t('themesPage.noPicture')}</span>
       {/if}
     </span>
     <span class="name">{name}</span>
@@ -116,11 +118,16 @@
 {/snippet}
 
 {#if !themes}
-  <p class="loading">Loading…</p>
+  <p class="loading">{t('common.loading')}</p>
 {:else}
   <!-- The page's title already says Themes: the gallery is named for screen readers only. -->
-  <div class="gallery" role="radiogroup" aria-label="Theme" data-bsc-theme-list>
-    {@render card(NONE, 'None', 'SoundCloud’s own look', '', [])}
+  <div
+    class="gallery"
+    role="radiogroup"
+    aria-label={settingLabel('appearance.theme')}
+    data-bsc-theme-list
+  >
+    {@render card(NONE, t('themesPage.none.name'), t('themesPage.none.about'), '', [])}
     {#each themes as theme (theme.id)}
       {@render card(theme.id, theme.name, meta(theme), theme.description, theme.preview)}
     {/each}
@@ -128,7 +135,7 @@
 
   {#if missing}
     <p class="problem">
-      The selected theme, “{selected}”, is no longer in your themes folder, so none is applied.
+      {t('themesPage.missing', { theme: selected })}
     </p>
   {/if}
 
@@ -136,16 +143,13 @@
   {#if chosen}
     <div class="chosen-row" data-bsc-theme-actions>
       {#if chosen.builtIn}
-        <button type="button" onclick={() => copy(chosen.id)}>Make an editable copy</button>
-        <p class="help">
-          Copies {chosen.name} into your themes folder. Your copy then replaces it, and every change
-          you save shows straight away.
-        </p>
+        <button type="button" onclick={() => copy(chosen.id)}>{t('themesPage.copy')}</button>
+        <p class="help">{t('themesPage.copyHelp', { theme: chosen.name })}</p>
       {:else}
         <button type="button" onclick={() => window.bsc.openThemeFile(chosen.id)}
-          >Open {chosen.name}’s file</button
+          >{t('themesPage.openFile', { theme: chosen.name })}</button
         >
-        <p class="help">Every change you save shows straight away.</p>
+        <p class="help">{t('themesPage.openFileHelp')}</p>
       {/if}
       {#if problem?.id === chosen.id}<p class="problem">{problem.message}</p>{/if}
     </div>
@@ -153,13 +157,9 @@
 
   <div class="footer" data-bsc-themes-footer>
     <button type="button" onclick={() => window.bsc.openThemesFolder()}
-      >Open themes folder</button
+      >{t('themesPage.openFolder')}</button
     >
-    <p class="help">
-      Themes are CSS: they restyle SoundCloud’s page and BetterSoundCloud’s own windows, and
-      cannot run code. A theme can load pictures from the internet on SoundCloud’s page, which
-      lets that site see when you use it.
-    </p>
+    <p class="help">{t('themesPage.about')}</p>
   </div>
 {/if}
 
@@ -254,7 +254,7 @@
   .bands .band-note {
     position: absolute;
     bottom: 6px;
-    left: 6px;
+    inset-inline-start: 6px;
     flex: none;
     padding: 2px 6px;
     border-radius: var(--bsc-radius);

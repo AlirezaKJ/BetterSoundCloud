@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, watch }
 import type { FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import { app, shell } from 'electron'
+import { optionalText, t } from '@shared/language'
 import { parseThemeMetadata, splitThemeTargets } from '@shared/themes'
 import type { ThemeSections, ThemeSummary } from '@shared/themes'
 import type { PageTheme } from '@shared/page-theme'
@@ -106,6 +107,9 @@ function readDir(dir: string, builtIn: boolean): Theme[] {
     const file = join(dir, name)
     try {
       const css = readFileSync(file, 'utf8')
+      const metadata = parseThemeMetadata(css, id)
+      // The language files describe the themes we ship; a theme of the user's speaks for itself.
+      const translated = builtIn ? optionalText(`themes.${id}.description`) : null
       themes.push({
         id,
         css,
@@ -113,7 +117,8 @@ function readDir(dir: string, builtIn: boolean): Theme[] {
         builtIn,
         overridesBuiltIn: false,
         sections: splitThemeTargets(css),
-        ...parseThemeMetadata(css, id)
+        ...metadata,
+        description: translated ?? metadata.description
       })
     } catch (error) {
       // One unreadable file must not cost the user every other theme.
@@ -131,18 +136,18 @@ function readDir(dir: string, builtIn: boolean): Theme[] {
  */
 export function listThemes(): Theme[] {
   const builtIn = readDir(builtInDir(), true)
-  const builtInIds = new Set(builtIn.map((t) => t.id))
-  const user = readDir(userThemeDir(), false).map((t) =>
-    builtInIds.has(t.id) ? { ...t, overridesBuiltIn: true } : t
+  const builtInIds = new Set(builtIn.map((theme) => theme.id))
+  const user = readDir(userThemeDir(), false).map((theme) =>
+    builtInIds.has(theme.id) ? { ...theme, overridesBuiltIn: true } : theme
   )
-  const userIds = new Set(user.map((t) => t.id))
-  return [...builtIn.filter((t) => !userIds.has(t.id)), ...user]
+  const userIds = new Set(user.map((theme) => theme.id))
+  return [...builtIn.filter((theme) => !userIds.has(theme.id)), ...user]
 }
 
 /** The theme with this id, or null for `vanilla` and for an id that is no longer on disk. */
 export function findTheme(id: string): Theme | null {
   if (!id || id === NO_THEME) return null
-  const theme = listThemes().find((t) => t.id === id)
+  const theme = listThemes().find((one) => one.id === id)
   if (!theme)
     console.warn(`[themes] "${id}" is selected but no longer on disk — using no theme`)
   return theme ?? null
@@ -159,13 +164,13 @@ export function themeCss(id: string): string {
  * so a second click cannot wipe someone's edits.
  */
 export function copyThemeToUserFolder(id: string): string {
-  const theme = listThemes().find((t) => t.id === id)
-  if (!theme) throw new Error('That theme is no longer there.')
-  if (!theme.builtIn) throw new Error('That theme is already one of yours.')
+  const theme = listThemes().find((one) => one.id === id)
+  if (!theme) throw new Error(t('themesPage.error.gone'))
+  if (!theme.builtIn) throw new Error(t('themesPage.error.yours'))
   const dir = userThemeDir()
   mkdirSync(dir, { recursive: true })
   const target = join(dir, `${theme.id}.css`)
-  if (existsSync(target)) throw new Error('There is already a copy in your themes folder.')
+  if (existsSync(target)) throw new Error(t('themesPage.error.copied'))
   copyFileSync(theme.file, target)
   return target
 }

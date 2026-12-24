@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '@shared/language'
   import StatusText from './StatusText.svelte'
 
   /*
@@ -18,27 +19,22 @@
     working = false
     if (!result) return
     if (result.error) {
-      line = { lead: 'Not imported', problem: result.error }
+      line = { lead: t('signInImport.failed'), problem: result.error }
     } else if (result.imported > 0) {
-      line = { lead: 'Signed in', detail: signedIn(result.ignored) }
+      // Says that the rest of the file stayed behind, so nobody wonders what else came in.
+      const detail =
+        result.ignored === 0
+          ? t('signInImport.took')
+          : t('signInImport.tookAndLeft', { count: result.ignored })
+      line = { lead: t('signInImport.done'), detail }
     }
-  }
-
-  /** Says that the rest of the file stayed behind, so nobody wonders what else came in. */
-  function signedIn(ignored: number): string {
-    if (ignored === 0) return 'Took the sign-in. SoundCloud is reloading.'
-    const others = ignored === 1 ? 'its 1 other cookie' : `its ${ignored} other cookies`
-    return `Took the sign-in from the file and left ${others} behind. SoundCloud is reloading.`
   }
 </script>
 
 <div class="row" data-bsc-browser-session>
   <div class="label">
-    <p class="name">Import browser sign-in</p>
-    <p class="help">
-      Brings in your browser’s SoundCloud sign-in from a Cookie-Editor JSON or cookies.txt
-      export, and nothing else. Then delete the file: anyone who has it is signed in as you.
-    </p>
+    <p class="name">{t('signInImport.title')}</p>
+    <p class="help">{t('signInImport.help')}</p>
     {#if line}
       <div class="result" role="status">
         <StatusText lead={line.lead} detail={line.detail ?? ''} problem={line.problem ?? ''} />
@@ -47,7 +43,7 @@
   </div>
   <div class="control">
     <button type="button" disabled={working} onclick={choose}>
-      {working ? 'Importing…' : 'Choose file…'}
+      {working ? t('signInImport.working') : t('signInImport.choose')}
     </button>
   </div>
 </div>

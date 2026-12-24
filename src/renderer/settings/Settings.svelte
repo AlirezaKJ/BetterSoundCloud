@@ -1,20 +1,24 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { fade } from 'svelte/transition'
-  import {
-    SECTIONS,
-    SECTION_LABELS,
-    SETTINGS,
-    SETTING_KEYS,
-    APPLIES_NOTES,
-    defaults
-  } from '@shared/settings-schema'
+  import { currentLanguage, t } from '@shared/language'
+  import type { LanguageList } from '@shared/language-file'
+  import { SECTIONS, SETTINGS, SETTING_KEYS, defaults } from '@shared/settings-schema'
   import type { Section, SettingDef, SettingKey, Settings } from '@shared/settings-schema'
-  import { attributeSelector, OTHER_ENTRIES, searchSettings } from '@shared/settings-search'
+  import {
+    appliesNote,
+    groupLabel,
+    optionLabel,
+    sectionLabel,
+    settingHelp,
+    settingLabel
+  } from '@shared/setting-words'
+  import { attributeSelector, otherEntries, searchSettings } from '@shared/settings-search'
   import type { SearchEntry, SearchHit } from '@shared/settings-search'
   import type { ThemeSummary } from '@shared/themes'
   import type { PluginView } from '@shared/plugins'
   import DiscordStatus from './DiscordStatus.svelte'
+  import LanguageStatus from './LanguageStatus.svelte'
   import UpdateStatus from './UpdateStatus.svelte'
   import GlassStatus from './GlassStatus.svelte'
   import Plugins from './Plugins.svelte'
@@ -46,9 +50,10 @@
    * is open, so the window can always be moved and closed and the gear closes it again.
    *
    * The rows are generated from the schema. Adding a setting means adding one entry to
-   * src/shared/settings-schema.ts and nothing else — no markup, no getter, no setter, no
-   * listener. v0.7.x needed all four, in four different files, and they drifted apart. There are
-   * four write handlers here, one per `kind`, rather than one per setting. That ratio is the point.
+   * src/shared/settings-schema.ts, its words to en.json, and nothing else — no markup, no getter,
+   * no setter, no listener. v0.7.x needed all four, in four different files, and they drifted
+   * apart. There are four write handlers here, one per `kind`, rather than one per setting. That
+   * ratio is the point.
    *
    * Closing is a two-step dance. The page lives in its own transparent WebContentsView, and main
    * destroys that view — but if it destroyed it the moment the user pressed Escape, the fade out
@@ -110,6 +115,9 @@
   /** Settings changed while Settings is open that apply to the next page load: "Reload". */
   let reloadDue = $state<SettingKey[]>([])
 
+  /** The languages there are files for. Read as Settings opens, like the themes. */
+  let languages = $state<LanguageList | null>(null)
+
   /** What the playback and volume keys can do here, and which keys another app holds. */
   let shortcutStatus = $state<ShortcutStatus | null>(null)
   /** A shortcut row recording a new key, and what it says about the last one pressed. */
@@ -133,9 +141,7 @@
     if (!values) return ''
     const shortcuts = Object.fromEntries(KEY_SETTINGS.map((k) => [k, values?.[k] as string]))
     const other = heldBy(keys, shortcuts, key, window.bsc.platform)
-    return other
-      ? `Already used for ${SETTINGS[other].label}. Press another key, or change that one first.`
-      : ''
+    return other ? t('shortcuts.alreadyUsed', { shortcut: settingLabel(other) }) : ''
   }
 
   /** A shortcut key the user set, as Settings' own keydown handler sees it. */
@@ -183,7 +189,7 @@
       .filter((key) => !drawnElsewhere(key))
       .map((key) => {
         const def: SettingDef = SETTINGS[key]
-        const group = def.group ?? ''
+        const group = def.group ? groupLabel(def.group) : ''
         const heading = group !== previous ? group : ''
         previous = group
         return { key, heading }
@@ -211,15 +217,42 @@
   const defaultWords = (key: SettingKey): string => {
     const def: SettingDef = SETTINGS[key]
     const value = DEFAULTS[key]
-    if (typeof value === 'boolean') return value ? 'on' : 'off'
-    if (def.kind === 'enum') return optionLabel(key, String(value))
+    if (typeof value === 'boolean') {
+      return value ? t('settingsPage.reset.on') : t('settingsPage.reset.off')
+    }
     if (def.kind === 'number') return `${value}${def.unit ?? ''}`
     if (def.kind === 'keys') {
       const keys = parseKeys(String(value)).map((k) => keyText(k, window.bsc.platform))
-      return keys.length > 0 ? keys.join(' or ') : 'no key'
+      if (keys.length === 0) return t('settingsPage.reset.noKey')
+      // "Ctrl+R or F5", with the language's own "or".
+      const list = new Intl.ListFormat(currentLanguage().code, { type: 'disjunction' })
+      return list.format(keys)
     }
-    return String(value) || 'empty'
+    return optionLabel(key, String(value))
   }
+
+  /** The languages to choose from: the computer's own first, then every file there is. */
+  const languageOptions = $derived.by(() => {
+    if (!languages || !values) return []
+    const list = languages.languages
+    const system = list.find((one) => one.code === languages?.system)
+    const options = [
+      {
+        code: 'system',
+        name: t('languages.system', { language: system?.name ?? 'English' })
+      },
+      ...list.map(({ code, name, builtIn }) => ({
+        code,
+        name: builtIn ? name : t('languages.yours', { language: name })
+      }))
+    ]
+    // The chosen language's file is gone: still what is chosen, so the list has to show it.
+    const chosen = values['general.language']
+    if (!options.some((option) => option.code === chosen)) {
+      options.push({ code: chosen, name: chosen })
+    }
+    return options
+  })
 
   /** The picture on a Light or dark tile. */
   /** The window as the layout settings have it now: every drawing beside a row shows it. */
@@ -242,12 +275,6 @@
   const tileFigure = (option: string): FigureName =>
     option === 'light' ? 'mode-light' : option === 'dark' ? 'mode-dark' : 'mode-system'
 
-  /** How a dropdown option reads: its label from the schema, which every drawn option has. */
-  const optionLabel = (key: SettingKey, option: string): string => {
-    const def: SettingDef = SETTINGS[key]
-    return (def.kind === 'enum' && def.labels?.[option]) || option
-  }
-
   /** Where search lands for a setting: its own row, or the group its component draws. */
   const settingTarget = (key: SettingKey): string => {
     if (key === 'appearance.background') return '[data-bsc-background]'
@@ -259,10 +286,12 @@
     ...SECTIONS.flatMap((section) =>
       keysIn(section)
         .filter((key) => (SETTINGS[key] as SettingDef).drawnBy !== 'keys')
-        .map((key) => {
-          const def: SettingDef = SETTINGS[key]
-          return { section, name: def.label, text: def.help ?? '', target: settingTarget(key) }
-        })
+        .map((key) => ({
+          section,
+          name: settingLabel(key),
+          text: settingHelp(key),
+          target: settingTarget(key)
+        }))
     ),
     ...themes.map((theme) => ({
       section: 'themes' as const,
@@ -286,14 +315,16 @@
           name: `${plugin.name}: ${setting.label}`,
           text: plugin.enabled
             ? setting.help
-            : [setting.help, `Shown once ${plugin.name} is on.`].filter(Boolean).join(' '),
+            : [setting.help, t('settingsPage.shownOncePluginOn', { plugin: plugin.name })]
+                .filter(Boolean)
+                .join(' '),
           target: plugin.enabled
             ? `${row} ${attributeSelector('data-bsc-plugin-setting', setting.key)}`
             : row
         }
       })
     ),
-    ...OTHER_ENTRIES
+    ...otherEntries()
   ])
 
   const searching = $derived(query.trim() !== '')
@@ -330,6 +361,7 @@
     void window.bsc.getWidevineSkipped().then((skipped) => (withoutWidevine = skipped))
     void window.bsc.getUpdateStatus().then((status) => (version = status.current))
     void window.bsc.getSettingsAtLaunch().then((launch) => (atLaunch = launch))
+    void window.bsc.listLanguages().then((list) => (languages = list))
     const stopWatching = window.bsc.onSettingsChanged((s) => {
       values = s
     })
@@ -498,6 +530,8 @@
 {#snippet settingRow(key: SettingKey)}
   {#if values}
     {@const def = SETTINGS[key]}
+    {@const label = settingLabel(key)}
+    {@const help = settingHelp(key)}
     <!-- `as const` narrows each entry to its literal shape, so entries that are
          wired have no `wired` property at all — hence the `in` guard. -->
     {@const pending = 'wired' in def && def.wired === false}
@@ -510,27 +544,30 @@
       <div class="label">
         <div class="name-line">
           {#if tiles || shortcut}
-            <span class="name" id={`${key}-name`}>{def.label}</span>
+            <span class="name" id={`${key}-name`}>{label}</span>
           {:else}
-            <label for={key}>{def.label}</label>
+            <label for={key}>{label}</label>
           {/if}
           <!-- Changed from its default (VS Code's mark, the maintainer's choice): put it back. -->
           {#if isChanged}
             <button
               class="reset"
-              aria-label={`Reset “${def.label}” to ${defaultWords(key)}`}
-              title={`Back to ${defaultWords(key)}`}
-              onclick={() => resetRow(key)}>Reset</button
+              aria-label={t('settingsPage.reset.name', {
+                setting: label,
+                value: defaultWords(key)
+              })}
+              title={t('settingsPage.reset.hint', { value: defaultWords(key) })}
+              onclick={() => resetRow(key)}>{t('common.reset')}</button
             >
           {/if}
         </div>
-        {#if 'help' in def && def.help}<p class="help">{def.help}</p>{/if}
+        {#if help}<p class="help">{help}</p>{/if}
         <!--
           Honesty about what does not exist yet. The schema is written ahead of the
           features, so without this the panel would offer controls that silently do
           nothing — and every one would become a bug report.
         -->
-        {#if pending}<p class="pending-note">Not implemented yet</p>{/if}
+        {#if pending}<p class="pending-note">{t('settingsPage.notImplemented')}</p>{/if}
         <!--
           Timing, for the few settings whose effect is not immediate. A caption rather
           than a second badge: DESIGN.md reserves the Overline treatment for the
@@ -538,10 +575,12 @@
           way to apply it now: "Restart now", "Reload SoundCloud".
         -->
         {#if 'applies' in def && def.applies}
-          <p class="note">{APPLIES_NOTES[def.applies]}</p>
+          <p class="note">{appliesNote(def.applies)}</p>
           {#if !pending && due(key, def.applies)}
             <button class="apply" onclick={() => applyNow(key, def.applies)}
-              >{def.applies === 'restart' ? 'Restart now' : 'Reload SoundCloud'}</button
+              >{def.applies === 'restart'
+                ? t('common.restartNow')
+                : t('settingsPage.reloadSoundCloud')}</button
             >
           {/if}
         {/if}
@@ -552,6 +591,9 @@
         {#if 'statusFrom' in def && def.statusFrom === 'discord'}<DiscordStatus />{/if}
         {#if 'statusFrom' in def && def.statusFrom === 'updates'}<UpdateStatus />{/if}
         {#if 'statusFrom' in def && def.statusFrom === 'glass'}<GlassStatus />{/if}
+        {#if 'statusFrom' in def && def.statusFrom === 'language' && languages}
+          <LanguageStatus list={languages} chosen={values['general.language']} />
+        {/if}
 
         {#if shortcut}
           <!-- Also from other apps (globalShortcut): only once there is a key to register. Right
@@ -564,7 +606,7 @@
                 onchange={(on: boolean) => update(anywhere, on)}
               />
               <label for={anywhere}
-                ><span class="visually-hidden">{def.label}: </span>Also in other apps</label
+                ><span class="visually-hidden">{label}: </span>{t('shortcuts.anywhere')}</label
               >
             </div>
           {/if}
@@ -584,8 +626,9 @@
           <p class="note keys-note" role="status" id={`${key}-keys-note`}>
             {#if keyState?.recording}{#if keyState.problem}<span class="problem"
                   >{keyState.problem}</span
-                >{:else if keyState.replacing}Press the new keys. Esc keeps what was there;
-                Backspace removes it.{:else}Press the new keys. Esc cancels.{/if}{/if}
+                >{:else if keyState.replacing}{t('shortcuts.recording.replace')}{:else}{t(
+                  'shortcuts.recording.add'
+                )}{/if}{/if}
           </p>
         {/if}
 
@@ -619,7 +662,7 @@
           {#if def.kind === 'keys'}
             <ShortcutKeys
               id={key}
-              label={def.label}
+              {label}
               value={values[key] as string}
               platform={window.bsc.platform}
               check={(keys: string) => keysProblem(key, keys)}
@@ -687,6 +730,18 @@
                 <option value={option}>{optionLabel(key, option)}</option>
               {/each}
             </select>
+          {:else if key === 'general.language'}
+            <!-- A string in the schema, since the languages are the files there are; the choice is
+                 still a dropdown. -->
+            <select
+              id={key}
+              value={values[key]}
+              onchange={(e) => update(key, e.currentTarget.value)}
+            >
+              {#each languageOptions as option (option.code)}
+                <option value={option.code}>{option.name}</option>
+              {/each}
+            </select>
           {:else}
             <input
               id={key}
@@ -733,8 +788,8 @@
         <input
           bind:this={searchField}
           type="search"
-          placeholder="Search settings"
-          aria-label="Search settings"
+          placeholder={t('settingsPage.search')}
+          aria-label={t('settingsPage.search')}
           aria-keyshortcuts={searchKey ? searchKey.replace('Ctrl', 'Control') : undefined}
           spellcheck="false"
           autocomplete="off"
@@ -746,8 +801,8 @@
         {#if searching}
           <button
             class="clear"
-            aria-label="Clear search"
-            title="Clear search (Esc)"
+            aria-label={t('settingsPage.clearSearch')}
+            title={t('common.withKey', { action: t('settingsPage.clearSearch'), key: 'Esc' })}
             onclick={clearSearch}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8" /></svg>
@@ -757,7 +812,7 @@
         {/if}
       </div>
 
-      <nav aria-label="Settings sections" data-bsc-settings-nav>
+      <nav aria-label={t('settingsPage.sections')} data-bsc-settings-nav>
         {#each SECTIONS as section (section)}
           <!-- F6 into Settings lands on the section showing. -->
           <button
@@ -767,7 +822,7 @@
             onclick={() => showSection(section)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[section]} /></svg>
-            {SECTION_LABELS[section]}
+            {sectionLabel(section)}
           </button>
         {/each}
       </nav>
@@ -781,11 +836,13 @@
 
     <div class="content">
       <header class:scrolled data-bsc-settings-title>
-        <h1 id="settings-heading">{searching ? 'Search' : SECTION_LABELS[active]}</h1>
+        <h1 id="settings-heading">
+          {searching ? t('settingsPage.searching') : sectionLabel(active)}
+        </h1>
         <button
           class="close"
-          title="Close (Esc)"
-          aria-label="Close settings"
+          title={t('common.withKey', { action: t('common.close'), key: 'Esc' })}
+          aria-label={t('settingsPage.close')}
           onclick={requestClose}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
@@ -803,9 +860,8 @@
             <!-- On every section, because the settings it overrides live in three of them. -->
             <div class="notice" role="status" data-bsc-settings-safe-mode>
               <p>
-                <strong>Safe mode is on.</strong> Hardware acceleration, ad blocking and your theme
-                are off for this launch, whatever the settings below say. Nothing has been changed:
-                quit and start BetterSoundCloud normally to use them again.
+                <strong>{t('settingsPage.safeMode.state')}</strong>
+                {t('settingsPage.safeMode.rest')}
               </p>
             </div>
           {/if}
@@ -813,8 +869,8 @@
             <!-- So a track that greys out and skips now reads as expected, not as the old bug. -->
             <div class="notice" role="status" data-bsc-settings-without-widevine>
               <p>
-                <strong>Protected tracks won’t play yet.</strong> Widevine couldn’t be downloaded
-                at startup; BetterSoundCloud keeps trying, and restarting it tries straight away.
+                <strong>{t('settingsPage.withoutWidevine.state')}</strong>
+                {t('settingsPage.withoutWidevine.rest')}
               </p>
             </div>
           {/if}
@@ -823,18 +879,17 @@
             <div class="results" bind:this={results}>
               {#if matchCount === 0}
                 <div class="empty" role="status">
-                  <p class="empty-lead">Nothing matches “{query.trim()}”.</p>
-                  <p class="help">
-                    Search looks through the name and explanation of every setting, and your
-                    themes and plugins. Try a single word, such as “tray” or “theme”.
+                  <p class="empty-lead">
+                    {t('settingsPage.noMatches.state', { query: query.trim() })}
                   </p>
+                  <p class="help">{t('settingsPage.noMatches.rest')}</p>
                 </div>
               {:else}
                 <p class="count" role="status">
-                  {matchCount === 1 ? '1 match' : `${matchCount} matches`}
+                  {t('settingsPage.matches', { count: matchCount })}
                 </p>
                 {#each groups as group (group.section)}
-                  <h2 class="group">{SECTION_LABELS[group.section]}</h2>
+                  <h2 class="group">{sectionLabel(group.section)}</h2>
                   {#each group.hits as hit (`${hit.entry.target} ${hit.entry.name}`)}
                     <button
                       class="hit"
@@ -869,13 +924,13 @@
             {#if values}{@render sectionRows('themes')}{/if}
             <Background />
           {:else if !values}
-            <p class="loading">Loading…</p>
+            <p class="loading">{t('common.loading')}</p>
           {:else}
             <!-- The card Discord shows your friends, filled with what is playing now. -->
             {#if active === 'discord'}<DiscordCard {values} />{/if}
             {@render sectionRows(active)}
             {#if active === 'advanced'}
-              <h2 class="group">Your sign-in and data</h2>
+              <h2 class="group">{t('settingsPage.signInAndData')}</h2>
               <BrowserSession />
               <!-- Reset settings, and clear SoundCloud's data: buttons that ask first, not settings. -->
               <Reset />
@@ -916,7 +971,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border-right: 1px solid var(--bsc-border);
+    border-inline-end: 1px solid var(--bsc-border);
   }
 
   /* As tall as the title row beside it, so the field and the title share a centre line. */
@@ -950,6 +1005,12 @@
     color: var(--bsc-text-secondary);
   }
 
+  /* Longer words for "Search settings" stop short of the shortcut beside them. */
+  .find input:placeholder-shown {
+    padding-inline-end: 60px;
+    text-overflow: ellipsis;
+  }
+
   .find-icon,
   .clear svg {
     width: 15px;
@@ -963,14 +1024,14 @@
 
   .find-icon {
     position: absolute;
-    left: 21px;
+    inset-inline-start: 21px;
     color: var(--bsc-text-secondary);
     pointer-events: none;
   }
 
   .clear {
     position: absolute;
-    right: 16px;
+    inset-inline-end: 16px;
     display: grid;
     place-items: center;
     width: 22px;
@@ -991,7 +1052,7 @@
   /* The shortcut, shown in the empty field and gone once it has focus or text. */
   .find-key {
     position: absolute;
-    right: 18px;
+    inset-inline-end: 18px;
     pointer-events: none;
   }
 
@@ -1021,7 +1082,7 @@
     color: var(--bsc-text-secondary);
     font: inherit;
     font-size: 13px;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
 
@@ -1061,7 +1122,7 @@
     color: var(--bsc-text-secondary);
     font: inherit;
     font-size: 12px;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
 
@@ -1090,7 +1151,8 @@
     justify-content: space-between;
     gap: 16px;
     height: 56px;
-    padding: 0 14px 0 40px;
+    padding-block: 0;
+    padding-inline: 40px 14px;
     border-bottom: 1px solid transparent;
   }
 
@@ -1166,7 +1228,7 @@
     position: absolute;
     top: 2px;
     bottom: 2px;
-    left: -14px;
+    inset-inline-start: -14px;
     width: 2px;
     background: var(--bsc-accent);
   }
@@ -1254,7 +1316,7 @@
   }
 
   .tile-name {
-    padding-left: 5px;
+    padding-inline-start: 5px;
     font-size: 13px;
     color: var(--bsc-text-secondary);
   }
@@ -1377,10 +1439,10 @@
 
   .control output {
     width: 48px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     color: var(--bsc-text-secondary);
   }
 
@@ -1394,7 +1456,7 @@
   .unit {
     display: inline-block;
     width: 14px;
-    margin-left: 6px;
+    margin-inline-start: 6px;
     font-size: 12px;
     color: var(--bsc-text-secondary);
   }
@@ -1489,7 +1551,7 @@
     background: transparent;
     color: var(--bsc-text-primary);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
 
@@ -1529,6 +1591,11 @@
   .hit strong {
     font-weight: 600;
     color: var(--bsc-text-primary);
+  }
+
+  /* The arrow points onward, which is to the left when reading from the right. */
+  .hit svg:dir(rtl) {
+    transform: scaleX(-1);
   }
 
   .hit svg {

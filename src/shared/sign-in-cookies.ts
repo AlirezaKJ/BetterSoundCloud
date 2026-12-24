@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * Which of a browser's SoundCloud cookies are its sign-in, for Settings → Advanced → "Import
  * browser sign-in" (src/main/cookie-import.ts). Pure, so the choice is tested on its own.
@@ -56,7 +58,7 @@ const COOKIE_VALUE = /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]+$/
  */
 export function readSignInCookies(parsed: unknown, now: number): SignInImport {
   if (!Array.isArray(parsed)) {
-    return { ok: false, error: NOT_AN_EXPORT }
+    return { ok: false, error: t('signInImport.notAnExport') }
   }
 
   const cookies: SignInCookie[] = []
@@ -102,7 +104,10 @@ export function readSignInCookies(parsed: unknown, now: number): SignInImport {
 
   const required = SIGN_IN_COOKIES.filter((c) => c.required)
   if (!required.every((r) => cookies.some((c) => c.name === r.name))) {
-    return { ok: false, error: expired ? EXPIRED : NO_SIGN_IN }
+    return {
+      ok: false,
+      error: expired ? t('signInImport.expired') : t('signInImport.noSignIn')
+    }
   }
   return { ok: true, cookies, ignored: parsed.length - cookies.length }
 }
@@ -151,10 +156,3 @@ export function parseCookieExport(text: string): unknown[] | null {
   }
   return entries.length > 0 ? entries : null
 }
-
-export const NOT_AN_EXPORT =
-  'That file isn’t a cookie export. Export soundcloud.com’s cookies as JSON (Cookie-Editor) or as cookies.txt, then choose that file.'
-export const NO_SIGN_IN =
-  'That file has no SoundCloud sign-in in it. Sign in on soundcloud.com in your browser, then export its cookies again.'
-export const EXPIRED =
-  'The sign-in in that file has expired. Sign in on soundcloud.com in your browser, then export its cookies again.'

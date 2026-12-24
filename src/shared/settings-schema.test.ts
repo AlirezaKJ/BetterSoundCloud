@@ -7,19 +7,29 @@ import {
   coerceAll,
   defaults,
   isSettingKey,
-  upgradeValues,
-  APPLIES_NOTES
+  upgradeValues
 } from './settings-schema'
+import { optionalText } from './language'
+import { appliesNote, groupLabel, settingHelp, settingLabel } from './setting-words'
 import { parseKeys, refusal, sameKeys } from './shortcuts'
 import type { SettingDef, SettingKey } from './settings-schema'
 
 describe('schema integrity', () => {
-  it('gives every setting a label and a known section', () => {
+  it('gives every setting a label, a known section and a heading with words', () => {
     for (const key of SETTING_KEYS) {
-      const def = SETTINGS[key]
-      expect(def.label, key).toBeTruthy()
+      const def: SettingDef = SETTINGS[key]
+      expect(settingLabel(key), key).not.toBe(`settings.${key}.label`)
       expect(SECTIONS, key).toContain(def.section)
+      if (def.group) expect(groupLabel(def.group), key).not.toContain('settings.groups')
     }
+  })
+
+  it('explains every setting that gets a row of its own', () => {
+    const unexplained = SETTING_KEYS.filter((key) => {
+      const def: SettingDef = SETTINGS[key]
+      return !def.drawnBy && !settingHelp(key)
+    })
+    expect(unexplained).toEqual([])
   })
 
   it('keeps every numeric default inside its own bounds', () => {
@@ -74,6 +84,7 @@ describe('schema integrity', () => {
       'discord.enabled',
       'discord.showWhenPaused',
       'general.checkForUpdates',
+      'general.language',
       'general.minimizeToTray',
       'general.startupUrl',
       'shortcuts.back',
@@ -110,7 +121,8 @@ describe('schema integrity', () => {
       const def: SettingDef = SETTINGS[key]
       if (def.kind !== 'enum' || def.drawnBy) continue
       for (const option of def.options) {
-        expect(def.labels?.[option], `${key}: ${option}`).toBeTruthy()
+        const text = optionalText(`settings.${key}.options.${option}`)
+        expect(text, `${key}: ${option}`).toBeTruthy()
       }
     }
   })
@@ -185,7 +197,7 @@ describe('isSettingKey', () => {
 describe('applies', () => {
   const entries = SETTING_KEYS.map((k) => [k, SETTINGS[k]] as const)
 
-  it('marks the two settings whose effect is not immediate, and no others', () => {
+  it('marks the settings whose effect is not immediate, and no others', () => {
     const withApplies = entries
       .filter(([, def]) => 'applies' in def && def.applies)
       .map(([key, def]) => `${key}:${(def as { applies: string }).applies}`)
@@ -196,7 +208,8 @@ describe('applies', () => {
     // restart forces a deliberate decision here rather than a silent lie in the panel.
     expect(withApplies).toEqual([
       'advanced.adBlocker:reload',
-      'advanced.hardwareAcceleration:restart'
+      'advanced.hardwareAcceleration:restart',
+      'general.language:restart'
     ])
   })
 
@@ -204,7 +217,7 @@ describe('applies', () => {
     // `advanced.hardwareAcceleration` used to carry "Requires a restart." as its ENTIRE help
     // string, so the setting was never actually explained and nothing could test the claim.
     const offenders = entries
-      .filter(([, def]) => 'help' in def && /restart|reload|relaunch/i.test(def.help ?? ''))
+      .filter(([key]) => /restart|reload|relaunch/i.test(settingHelp(key)))
       .map(([key]) => key)
     expect(offenders).toEqual([])
   })
@@ -212,7 +225,7 @@ describe('applies', () => {
   it('has copy for every applies value it can take', () => {
     for (const [, def] of entries) {
       if ('applies' in def && def.applies) {
-        expect(APPLIES_NOTES[def.applies]).toBeTruthy()
+        expect(appliesNote(def.applies)).toBeTruthy()
       }
     }
   })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { runPlugin } from './plugin-sandbox'
+import { builtInWords } from './plugin-words'
 import type { Bridge } from './plugin-sandbox'
 import type { NowPlaying } from '@shared/now-playing'
 import type { PluginStatus } from '@shared/plugin-api'
@@ -175,6 +176,7 @@ async function start(trackJson: Record<string, unknown>, storage = new Map<strin
   const plugin = await runPlugin(
     {
       id: 'downloader',
+      words: builtInWords('downloader'),
       version: '1.0.0',
       code: CODE,
       filename: 'index.js',

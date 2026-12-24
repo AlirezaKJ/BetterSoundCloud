@@ -200,6 +200,8 @@ The full, typed contract is `src/shared/plugin-api.ts`.
 | Call                                        | Needs            | What it does                                                                                                                                                                                                                                                       |
 | ------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `bsc.plugin`                                |                  | `{ id, version }`                                                                                                                                                                                                                                                  |
+| `bsc.language`                              |                  | The language BetterSoundCloud speaks: `"en"`, `"ru"`, `"pt-BR"`                                                                                                                                                                                                    |
+| `bsc.t(key, values)`                        |                  | One of your plugin's own texts in that language (see "Other languages")                                                                                                                                                                                            |
 | `bsc.log(…)`, `bsc.warn(…)`                 |                  | The app's log, tagged `[plugin:<id>]`. Warnings are kept in every build                                                                                                                                                                                            |
 | `bsc.nowPlaying.get()`                      | `nowPlaying`     | The current track, or `null`                                                                                                                                                                                                                                       |
 | `bsc.nowPlaying.onChange(fn)`               | `nowPlaying`     | Every change — including the clock, once a second while playing                                                                                                                                                                                                    |
@@ -236,6 +238,36 @@ A track (`NowPlaying`) is `{ title, artist, url, artwork, elapsed, duration, pla
 Say what your plugin is doing, the way the app does: the state in two or three words as `lead`
 ("Connected as akj"), the rest as `detail`, and anything wrong as `problem` on its own line.
 A user should never have to guess whether a plugin is working.
+
+### Other languages
+
+A plugin can speak the language the app does. Put its texts in `languages/en.json` in the plugin's
+folder, and each translation beside it, named by its code (`languages/ru.json`):
+
+```json
+{
+  "description": "Logs every track you play.",
+  "settings.verbose.label": "Log the clock too",
+  "status.on": "Logging",
+  "status.logged_one": "{count} track so far.",
+  "status.logged_other": "{count} tracks so far."
+}
+```
+
+```js
+bsc.status.set({ lead: bsc.t('status.on'), detail: bsc.t('status.logged', { count }) })
+```
+
+- **`bsc.t`** looks in the app's language, then in `en.json`, and answers the key itself if neither
+  has it. `{braces}` are filled from `values`, and `count` picks the plural form.
+- **What `plugin.json` says is translated by key:** `name`, `description`,
+  `settings.<key>.label`, `settings.<key>.help`, `settings.<key>.options.<value>` and
+  `settings.<key>.presets.<name>`. Without one, the text in `plugin.json` shows.
+- The rules for the files (plural endings, placeholders) are in [TRANSLATING.md](TRANSLATING.md).
+  A plugin that ignores all of this keeps working as it is.
+
+The built-in plugins look their texts up the same way, but theirs are in the app's own
+`resources/languages/*.json`, under `plugins.<id>.`, so that translating the app is one file.
 
 ---
 

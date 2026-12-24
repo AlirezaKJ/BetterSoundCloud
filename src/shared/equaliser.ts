@@ -1,3 +1,4 @@
+import { t } from './language'
 import { AUDIO_LIMITS, chainResponseDb } from './audio'
 import type { AudioFilter } from './audio'
 
@@ -99,15 +100,17 @@ export function matchingPreset(
 
 /** "60 Hz", "1 kHz", "2.4 kHz": how a band is labelled. */
 export function bandLabel(frequency: number): string {
-  if (frequency < 1000) return `${Math.round(frequency)} Hz`
-  const khz = frequency / 1000
-  return `${Number.isInteger(khz) ? khz : Math.round(khz * 10) / 10} kHz`
+  if (frequency < 1000) {
+    return t('pluginEditors.equaliser.hz', { value: Math.round(frequency) })
+  }
+  const khz = Math.round(frequency / 100) / 10
+  return t('pluginEditors.equaliser.khz', { value: khz })
 }
 
 /** "+6 dB", "0 dB", "−4.5 dB", with a real minus sign. */
 export function gainLabel(gain: number): string {
-  if (gain === 0) return '0 dB'
-  return `${gain > 0 ? '+' : '−'}${Math.abs(gain)} dB`
+  const sign = gain === 0 ? '' : gain > 0 ? '+' : '−'
+  return t('pluginEditors.equaliser.db', { value: `${sign}${Math.abs(gain)}` })
 }
 
 function clamp(value: number, min: number, max: number): number {

@@ -1,8 +1,5 @@
-import { mount } from 'svelte'
 import '../tokens.css'
+import { startView } from '../lib/start-view'
 import Settings from './Settings.svelte'
 
-const target = document.getElementById('app')
-if (!target) throw new Error('#app is missing from settings/index.html')
-
-mount(Settings, { target })
+startView(Settings)

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
   import { describePresenceStatus } from '@shared/presence'
   import type { PresenceStatus } from '@shared/presence'
   import StatusText from './StatusText.svelte'
@@ -57,7 +58,7 @@
   <div class="status" data-bsc-discord-status data-state={status.state} role="status">
     <StatusText lead={message.lead} detail={message.detail} problem={message.problem} />
     {#if message.canRetry}
-      <button type="button" disabled={checking} onclick={tryNow}>Try now</button>
+      <button type="button" disabled={checking} onclick={tryNow}>{t('discord.tryNow')}</button>
     {/if}
   </div>
 {/if}

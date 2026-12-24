@@ -3,6 +3,7 @@
   import { fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
   import logoUrl from '../../../resources/logo.svg?url'
+  import { t } from '@shared/language'
   import type { Settings, SettingKey } from '@shared/settings-schema'
   import type { ThemeSummary } from '@shared/themes'
   import type { PluginView } from '@shared/plugins'
@@ -35,6 +36,8 @@
   /** One progress segment per question. */
   const SEGMENTS = $derived(Array.from({ length: QUESTIONS }, (_unused, index) => index))
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  /** Forward is to the right, or to the left in a language written from right to left. */
+  const FORWARD = document.documentElement.dir === 'rtl' ? -1 : 1
 
   let at = $state(0)
   /** 1 going forward, -1 going back: where the next question slides in from. */
@@ -56,13 +59,13 @@
     step?.kind === 'sign-in' ? step.choices.find((c) => c.id === signIn) : undefined
   )
   const continueLabel = $derived.by(() => {
-    if (at === 0) return 'Get started'
-    if (signInChoice) return importing ? 'Importing…' : signInChoice.action
-    return 'Continue'
+    if (at === 0) return t('welcome.start')
+    if (signInChoice) return importing ? t('signInImport.working') : signInChoice.action
+    return t('welcome.continue')
   })
   const themeTiles = $derived([
-    { id: NONE, name: 'None', preview: [] as readonly string[] },
-    ...themes.map((t) => ({ id: t.id, name: t.name, preview: t.preview }))
+    { id: NONE, name: t('themesPage.none.name'), preview: [] as readonly string[] },
+    ...themes.map(({ id, name, preview }) => ({ id, name, preview }))
   ])
   const glassLine = $derived(
     glass && values?.['appearance.glass'] ? describeGlassStatus(glass) : null
@@ -75,10 +78,13 @@
     plugin: PluginView
   ): { lead: string; detail?: string; problem?: string } | null {
     if (!plugin.enabled) return null
-    if (plugin.state === 'starting') return { lead: 'Starting…' }
-    if (plugin.state === 'failed') return { lead: 'Stopped', problem: plugin.problem }
-    if (plugin.state === 'running') return plugin.status ?? { lead: 'On' }
-    return plugin.problem ? { lead: 'Not running', detail: plugin.problem } : null
+    if (plugin.state === 'starting') return { lead: t('pluginsPage.state.starting') }
+    if (plugin.state === 'failed')
+      return { lead: t('pluginsPage.state.stopped'), problem: plugin.problem }
+    if (plugin.state === 'running') return plugin.status ?? { lead: t('pluginsPage.state.on') }
+    return plugin.problem
+      ? { lead: t('pluginsPage.state.notRunning'), detail: plugin.problem }
+      : null
   }
 
   async function write(set: Partial<Settings>): Promise<void> {
@@ -133,7 +139,7 @@
     const result = await window.bsc.importBrowserSession()
     importing = false
     if (!result) return
-    if (result.error) importLine = { lead: 'Not imported', problem: result.error }
+    if (result.error) importLine = { lead: t('signInImport.failed'), problem: result.error }
     else if (result.imported > 0) window.bsc.finishOnboarding(false)
   }
 
@@ -233,7 +239,7 @@
   {:else if step?.kind === 'plugin'}
     <OnboardingFigure name={id === 'on' ? step.on.picture : step.off.picture} />
   {:else if step?.kind === 'theme'}
-    {@const tile = themeTiles.find((t) => t.id === id)}
+    {@const tile = themeTiles.find((one) => one.id === id)}
     {#if pictures[id]}
       <img src={pictures[id]} alt="" />
     {:else}
@@ -253,7 +259,11 @@
       <section
         class="step"
         data-bsc-onboarding-step={step?.id}
-        in:fly={{ x: 14 * direction, duration: REDUCED_MOTION ? 0 : 180, easing: cubicOut }}
+        in:fly={{
+          x: 14 * direction * FORWARD,
+          duration: REDUCED_MOTION ? 0 : 180,
+          easing: cubicOut
+        }}
       >
         {#if step?.kind === 'welcome'}
           <img class="icon" src={logoUrl} alt="" width="63" height="40" />
@@ -262,9 +272,7 @@
         <p class="lead">{step?.lead}</p>
 
         {#if step?.kind === 'welcome'}
-          <p class="aside">
-            {QUESTIONS} questions, about a minute. Enter keeps what is chosen and moves on.
-          </p>
+          <p class="aside">{t('welcome.aside', { count: QUESTIONS })}</p>
         {:else if step?.kind === 'choice' && values}
           {@const current = values}
           <div
@@ -403,7 +411,9 @@
 
   <footer class="foot" data-bsc-onboarding-foot>
     {#if at > 0}
-      <button class="button" type="button" onclick={() => void go(at - 1)}>Back</button>
+      <button class="button" type="button" onclick={() => void go(at - 1)}
+        >{t('common.back')}</button
+      >
     {/if}
     <button
       class="button primary"
@@ -422,11 +432,15 @@
             <span class="segment" class:done={index < at}></span>
           {/each}
         </span>
-        <span class="count"><span class="sr-only">Question </span>{at} of {QUESTIONS}</span>
+        <span class="count" aria-hidden="true"
+          >{t('welcome.count', { number: at, total: QUESTIONS })}</span
+        >
+        <span class="sr-only">{t('welcome.countSpoken', { number: at, total: QUESTIONS })}</span
+        >
       </div>
     {/if}
     {#if !isLast}
-      <button class="skip" type="button" onclick={skip}>Skip setup</button>
+      <button class="skip" type="button" onclick={skip}>{t('welcome.skip')}</button>
     {/if}
   </footer>
 </div>
@@ -741,7 +755,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-left: auto;
+    margin-inline-start: auto;
     font-size: 12px;
     color: var(--bsc-text-secondary);
     font-variant-numeric: tabular-nums;
@@ -764,7 +778,7 @@
   }
 
   .skip {
-    margin-left: auto;
+    margin-inline-start: auto;
     padding: 4px 2px;
     border: 0;
     background: none;
@@ -778,7 +792,7 @@
   }
 
   .progress + .skip {
-    margin-left: 24px;
+    margin-inline-start: 24px;
   }
 
   .sr-only {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { t } from '@shared/language'
   import {
     OCTAVE,
     formatSemitones,
@@ -178,13 +179,16 @@
     <output class="readout" class:original={semitones === 0} aria-hidden="true"
       >{semitoneWords(semitones)}</output
     >
-    <button type="button" disabled={semitones === 0} onclick={() => set(0, true)}>Reset</button>
+    <button type="button" disabled={semitones === 0} onclick={() => set(0, true)}
+      >{t('common.reset')}</button
+    >
   </div>
 
   <!-- The whole ruler takes the pointer: a drag can start anywhere along it, and keeps going
-       outside it once it has started. -->
+       outside it once it has started. Lower is left and higher right in every language. -->
   <div
     class="ruler"
+    dir="ltr"
     class:dragging
     bind:clientWidth={width}
     style:height="{HEIGHT}px"
@@ -242,7 +246,7 @@
     {/if}
   </div>
 
-  <div class="scale" aria-hidden="true">
+  <div class="scale" dir="ltr" aria-hidden="true">
     <span style:left="{xOf(-range)}px">{semitoneLabel(-range)}</span>
     <span style:left="{xOf(0)}px">0</span>
     <span style:left="{xOf(range)}px">{semitoneLabel(range)}</span>

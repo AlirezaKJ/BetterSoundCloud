@@ -4,7 +4,8 @@
     "src/renderer/**/*.ts",
     "src/renderer/**/*.svelte",
     "src/shared/**/*.ts",
-    "src/preload/*.d.ts"
+    "src/preload/*.d.ts",
+    "resources/languages/en.json"
   ],
   "compilerOptions": {
     "composite": true,

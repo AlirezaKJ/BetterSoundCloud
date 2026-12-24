@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import {
-  EXPIRED,
-  NOT_AN_EXPORT,
-  NO_SIGN_IN,
-  parseCookieExport,
-  readSignInCookies
-} from './sign-in-cookies'
+import { t } from './language'
+import { parseCookieExport, readSignInCookies } from './sign-in-cookies'
+
+const EXPIRED = t('signInImport.expired')
+const NOT_AN_EXPORT = t('signInImport.notAnExport')
+const NO_SIGN_IN = t('signInImport.noSignIn')
 
 const NOW = 1_800_000_000
 const LATER = NOW + 86_400 * 30

@@ -6,6 +6,7 @@
  * and say where it can work; they know nothing about Electron.
  */
 
+import { t } from './language'
 import type { PageTheme } from './page-theme'
 
 /** Where glass can be drawn at all: the native layer is Windows-only. */
@@ -71,30 +72,28 @@ export function describeGlassStatus(
       return null
     case 'safe-mode':
       return {
-        lead: 'Off in safe mode',
-        detail:
-          'Safe mode turns off hardware acceleration, which Glass needs. Start BetterSoundCloud normally to see it.'
+        lead: t('glass.safeMode.state'),
+        detail: t('glass.safeMode.rest')
       }
     case 'no-acceleration':
       return {
-        lead: 'Not showing',
-        detail: 'Glass needs hardware acceleration, which is off in Advanced.'
+        lead: t('glass.noAcceleration.state'),
+        detail: t('glass.noAcceleration.rest')
       }
     case 'restart':
       return {
-        lead: 'Not showing yet',
-        detail:
-          'Hardware acceleration comes back when BetterSoundCloud restarts, and Glass with it.'
+        lead: t('glass.restart.state'),
+        detail: t('glass.restart.rest')
       }
     case 'not-built':
       return {
-        lead: 'Not in this copy',
-        detail: 'It was built without Glass’s Windows part (npm run native:build).'
+        lead: t('glass.notBuilt.state'),
+        detail: t('glass.notBuilt.rest')
       }
     case 'refused':
       return {
-        lead: 'Not showing',
-        detail: 'Windows didn’t draw it. Glass needs Windows 11.'
+        lead: t('glass.refused.state'),
+        detail: t('glass.refused.rest')
       }
   }
 }

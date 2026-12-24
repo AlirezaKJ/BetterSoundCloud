@@ -5,6 +5,7 @@ import { app, nativeImage, Notification } from 'electron'
 // read, so it is taken off the default export, and only read once this copy can update.
 import electronUpdater from 'electron-updater'
 import type { AppUpdater, ProgressInfo } from 'electron-updater'
+import { t } from '@shared/language'
 import {
   installKind,
   readUpdateError,
@@ -252,9 +253,7 @@ async function download(version: string): Promise<void> {
       during: 'download',
       version,
       failure:
-        read.kind === 'no-update'
-          ? { kind: 'other', message: 'The release has no file for this copy.' }
-          : read
+        read.kind === 'no-update' ? { kind: 'other', message: t('updates.noFile') } : read
     })
   }
 }

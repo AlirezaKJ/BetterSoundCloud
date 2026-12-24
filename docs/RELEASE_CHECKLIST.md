@@ -129,6 +129,9 @@ when one is refused, write down what SoundCloud said rather than retrying.
       view" to MilkDrop: it fills the room behind the sleeve, never lighter than the room, and the
       title stays easy to read. With "MilkDrop changes preset" on "Every 30 seconds" it moves on
       by itself. Watch the window's frame rate with the view open: it must not stutter.
+- [ ] Languages: `npm run languages` shows what each one is missing; give its translators a chance
+      to catch up before the tag. Switch to one in Settings → General → Language and press "Restart
+      now": the bar, Settings, the tray menu and the right-click menu are all in it.
 - [ ] Pick each built-in theme with SoundCloud in its light mode and its dark mode.
 - [ ] Glass on Windows 11 (Settings → Themes): the window sits on a live blur of what is behind it,
       still there when another window is in front. With hardware acceleration off (after the

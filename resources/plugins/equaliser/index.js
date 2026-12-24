@@ -77,24 +77,23 @@ function apply(curve) {
   showStatus()
 }
 
-/** The line under the plugin in settings. */
+/** The line under the plugin in settings, in the user's language (`bsc.t`). */
 function showStatus() {
   if (!api) return
+  const { t } = api
   if (flat) {
-    api.status.set({
-      lead: 'Flat',
-      detail: 'Pick a preset or move a band to change how SoundCloud sounds.'
-    })
+    api.status.set({ lead: t('status.flat.state'), detail: t('status.flat.rest') })
     return
   }
   switch (engine.state) {
     case 'running':
-      api.status.set({ lead: 'On', detail: 'Everything SoundCloud plays goes through it.' })
+      api.status.set({ lead: t('status.on.state'), detail: t('status.on.rest') })
       return
     case 'stopped':
-      api.status.set({ lead: 'Not working', problem: engine.message })
+      // The engine's reason comes from the app, in the user's language already.
+      api.status.set({ lead: t('status.stopped'), problem: engine.message })
       return
     default:
-      api.status.set({ lead: 'Starting…' })
+      api.status.set({ lead: t('status.starting') })
   }
 }

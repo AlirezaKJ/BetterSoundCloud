@@ -62,9 +62,13 @@ let clientId = ''
  */
 let botChecked = false
 
-/** What the listener reads when the bot check refuses us: what happened, and the way out. */
-const BOT_CHECK =
-  'SoundCloud’s bot check refused the Downloader. If SoundCloud starts blocking your sign-in, likes or follows, turn the Downloader off.'
+/**
+ * One of this plugin's texts, in the user's language. The bot check's, 'error.botCheck', says what
+ * happened and the way out: turning the Downloader off.
+ * @param {string} key
+ * @param {Record<string, string | number>} [values]
+ */
+const t = (key, values) => (api ? api.t(key, values) : key)
 
 module.exports = {
   /** @param {PluginApi} bsc */
@@ -92,8 +96,8 @@ module.exports = {
     const kept = await bsc.storage.get('clientId')
     if (typeof kept === 'string' && CLIENT_ID.test(kept)) clientId = kept
     bsc.status.set({
-      lead: 'Ready',
-      detail: `Press the download button in the play bar, or “Download this track” here. Files go to ${folder}.`
+      lead: t('status.ready.state'),
+      detail: t('status.ready.rest', { folder })
     })
     showActions()
   }
@@ -108,9 +112,12 @@ async function changeFolder(bsc) {
     const chosen = await bsc.downloads.chooseFolder()
     if (!chosen) return
     folder = chosen
-    bsc.status.set({ lead: 'Folder changed', detail: `Files now go to ${folder}.` })
+    bsc.status.set({
+      lead: t('status.folderChanged.state'),
+      detail: t('status.folderChanged.rest', { folder })
+    })
   } catch (error) {
-    bsc.status.set({ lead: 'Folder not changed', problem: message(error) })
+    bsc.status.set({ lead: t('status.folderNotChanged'), problem: message(error) })
   }
 }
 
@@ -120,12 +127,12 @@ function showActions() {
   const actions = [
     {
       id: 'download',
-      label: busy ? 'Downloading…' : 'Download this track',
+      label: busy ? t('action.downloading') : t('action.download'),
       disabled: busy || !current?.url
     }
   ]
-  if (lastFile) actions.push({ id: 'show', label: 'Show in folder' })
-  actions.push({ id: 'folder', label: 'Change folder…' })
+  if (lastFile) actions.push({ id: 'show', label: t('action.show') })
+  actions.push({ id: 'folder', label: t('action.folder') })
   api.actions.set(actions)
 }
 
@@ -133,17 +140,24 @@ function showActions() {
 async function download() {
   const track = current
   if (!api || busy) return
-  if (!track?.url) throw new Error('Nothing is playing.')
+  if (!track?.url) throw new Error(t('error.nothingPlaying'))
   busy = true
   showActions()
   const name = fileName(track)
-  api.status.set({ lead: 'Downloading', detail: `“${name}”` })
+  api.status.set({ lead: t('status.downloading'), detail: t('status.file', { name }) })
   try {
     const { file } = await save(api, track, name)
     lastFile = file
-    api.status.set({ lead: 'Saved', detail: `“${file}” is in ${folder}.` })
+    api.status.set({
+      lead: t('status.saved.state'),
+      detail: t('status.saved.rest', { name: file, folder })
+    })
   } catch (error) {
-    api.status.set({ lead: 'Not saved', detail: `“${name}”`, problem: message(error) })
+    api.status.set({
+      lead: t('status.notSaved'),
+      detail: t('status.file', { name }),
+      problem: message(error)
+    })
     api.warn('download failed:', error)
     throw error
   } finally {
@@ -158,30 +172,25 @@ async function download() {
  * @param {string} name
  */
 async function save(bsc, track, name) {
-  if (botChecked) throw new Error(BOT_CHECK)
+  if (botChecked) throw new Error(t('error.botCheck'))
   const found = await apiGet(bsc, `${API}/resolve`, { url: track.url })
   if (found === null) {
-    throw new Error('SoundCloud can’t find this track. It may be private or removed.')
+    throw new Error(t('error.notFound'))
   }
   const info = record(found)
-  if (info['kind'] !== 'track')
-    throw new Error('SoundCloud doesn’t describe this page as a track.')
+  if (info['kind'] !== 'track') throw new Error(t('error.notATrack'))
   if (info['policy'] === 'BLOCK') {
-    throw new Error('SoundCloud doesn’t play this track in your country.')
+    throw new Error(t('error.country'))
   }
   if (info['policy'] === 'SNIP') {
-    throw new Error('SoundCloud only plays you a 30-second preview of this track (Go+).')
+    throw new Error(t('error.preview'))
   }
 
   const media = record(info['media'])
   const transcodings = Array.isArray(media['transcodings']) ? media['transcodings'] : []
   const choices = transcodingChoices(transcodings)
   if (choices.length === 0) {
-    throw new Error(
-      isProtected(transcodings)
-        ? 'This track is protected by DRM (Widevine), so it can’t be saved.'
-        : 'SoundCloud offers this track in no format the Downloader can save.'
-    )
+    throw new Error(isProtected(transcodings) ? t('error.protected') : t('error.noFormat'))
   }
 
   // SoundCloud still lists MP3 for many tracks whose MP3 stream it no longer serves (404), so a
@@ -193,13 +202,11 @@ async function save(bsc, track, name) {
     if (stream === null) continue
     const streamUrl = record(stream)['url']
     if (typeof streamUrl !== 'string') {
-      throw new Error('SoundCloud gave no address for the audio.')
+      throw new Error(t('error.noAddress'))
     }
     return saveStream(bsc, name, choice, streamUrl)
   }
-  throw new Error(
-    'SoundCloud answered 404 for every format of this track the Downloader can save.'
-  )
+  throw new Error(t('error.everyFormat404'))
 }
 
 /**
@@ -212,8 +219,7 @@ async function saveStream(bsc, name, choice, streamUrl) {
   let urls = [streamUrl]
   if (choice.protocol === 'hls') {
     const response = await bsc.fetch(streamUrl)
-    if (!response.ok)
-      throw new Error(`SoundCloud answered ${response.status} for the playlist.`)
+    if (!response.ok) throw new Error(t('error.playlist', { status: response.status }))
     urls = playlistParts(await response.text(), streamUrl)
   }
   return bsc.downloads.save({ name, extension: choice.extension, urls })
@@ -268,7 +274,7 @@ function playlistParts(text, base) {
   for (const raw of text.split('\n')) {
     const line = raw.trim()
     if (line.startsWith('#EXT-X-KEY') && !/METHOD=NONE/.test(line)) {
-      throw new Error('This track is protected by DRM (Widevine), so it can’t be saved.')
+      throw new Error(t('error.protected'))
     }
     if (line.startsWith('#EXT-X-MAP')) {
       const uri = /URI="([^"]+)"/.exec(line)?.[1]
@@ -277,7 +283,7 @@ function playlistParts(text, base) {
       parts.push(new URL(line, base).href)
     }
   }
-  if (parts.length === 0) throw new Error('SoundCloud’s playlist for this track is empty.')
+  if (parts.length === 0) throw new Error(t('error.emptyPlaylist'))
   return parts
 }
 
@@ -310,9 +316,9 @@ async function apiGet(bsc, address, params) {
       continue
     }
     if (response.status === 404) return null
-    throw new Error(`SoundCloud answered ${response.status} to ${url.pathname}.`)
+    throw new Error(t('error.answeredTo', { status: response.status, path: url.pathname }))
   }
-  throw new Error('SoundCloud refused the Downloader’s requests.')
+  throw new Error(t('error.refused'))
 }
 
 /**
@@ -324,7 +330,7 @@ async function findClientId(bsc) {
   const page = await bsc.fetch(SITE)
   if (!page.ok) {
     await refuseIfBotCheck(page)
-    throw new Error(`SoundCloud answered ${page.status}.`)
+    throw new Error(t('error.answered', { status: page.status }))
   }
   const html = await page.text()
   const scripts = [
@@ -336,7 +342,7 @@ async function findClientId(bsc) {
     const id = /client_id\s*:\s*"([A-Za-z0-9]{32})"/.exec(await script.text())?.[1]
     if (id) return id
   }
-  throw new Error('Couldn’t read SoundCloud’s client id. SoundCloud may have changed its site.')
+  throw new Error(t('error.noClientId'))
 }
 
 /**
@@ -350,7 +356,7 @@ async function refuseIfBotCheck(response) {
   const body = await response.text()
   if (!body.includes('captcha-delivery.com')) return
   botChecked = true
-  throw new Error(BOT_CHECK)
+  throw new Error(t('error.botCheck'))
 }
 
 /**
@@ -359,7 +365,7 @@ async function refuseIfBotCheck(response) {
  * @param {NowPlaying} track
  */
 function fileName(track) {
-  const title = track.title || 'Untitled'
+  const title = track.title || t('untitled')
   return track.artist && !title.includes(' - ') ? `${track.artist} - ${title}` : title
 }
 

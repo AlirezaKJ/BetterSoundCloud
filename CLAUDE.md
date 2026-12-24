@@ -26,6 +26,7 @@ CLAUDE.md is worse than none, because it gets trusted.
 | `npm run dist:win` etc.                     | Installers. Release builds need `STRICT_VMP_SIGNING=true` (see CONTRIBUTING.md)                                                |
 | `npm run smoke:packaged`                    | Launch the packed app on a fresh profile and check it through our views (docs/RELEASE_CHECKLIST.md)                            |
 | `npm run blocker:build`                     | Recompile `resources/engine.bin` + `engine.meta.json`; commit both                                                             |
+| `npm run languages`                         | What each language file still misses (§24)                                                                                     |
 | `npm run todo`                              | `docs/TODO.md` as a page to read at a glance (`docs/todo-overview.html`, gitignored, rebuilt on every run) and open it         |
 | `npx prettier --write <files>`              | Fix formatting before `check`                                                                                                  |
 
@@ -125,7 +126,8 @@ electron-store · Vitest (node environment) · ESLint (type-aware) · Prettier.
 
 Path aliases `@shared/*` → `src/shared/*` and `@renderer/*` → `src/renderer/*`. They are declared in
 three places that must agree: `tsconfig.base.json`, `electron.vite.config.ts` (per target),
-`vitest.config.ts` (`@shared` only).
+`vitest.config.ts` (`@shared` only). `resources/languages/en.json` is imported by
+`shared/language.ts`, so every project's `include` names it (`composite` requires that).
 
 ---
 
@@ -139,67 +141,74 @@ src/preload/    chrome.ts   -> window.bsc for OUR views (contextBridge)
 src/renderer/   Svelte 5. One folder per view, each with index.html + main.ts + Component.svelte.
                 tokens.css (design tokens), lib/ (shared components)
 src/shared/     Pure TypeScript shared by main, preload and renderer. No Electron, no DOM.
-resources/      Shipped at runtime: engine.bin (ad blocker), themes/, theme-pictures/ (§17),
-                plugins/, minimal-nav.css, soundcloud-palette-{dark,light}.css (§17), the icons (§1)
+resources/      Shipped at runtime: engine.bin (ad blocker), languages/ (every text on screen, §24),
+                themes/, theme-pictures/ (§17), plugins/, minimal-nav.css, soundcloud-palette-{dark,light}.css (§17), the icons (§1)
 scripts/        Blocker engine build, VMP signing hooks, the packaged smoke check, the fuse check,
                 the Electron pin check (verify-electron.mjs), the backlog page (todo-overview.mjs),
-                the update feed after code signing (refresh-windows-feed.mjs)
+                the update feed after code signing (refresh-windows-feed.mjs), what a language
+                misses (languages.mjs)
 .signpath/      Copies of the SignPath artifact configurations (§1)
 docs/           TODO.md (the backlog), DESIGN.md (design system), PRODUCT.md, CUSTOM_PLUGINS.md,
+                TRANSLATING.md,
                 media/ (the README's pictures and animated WebP clips)
 ```
 
 ### Key main-process files
 
-| File                               | Owns                                                                                                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `main/index.ts`                    | Startup order, the Widevine wait, single-instance lock, `registerIpc()` (every IPC handler and its sender check), `applyLiveSettings()`, broadcasts                |
-| `main/window.ts`                   | `Shell` type, `createShell()`, `layout()`, every overlay view, `applyContentCss()`, `rendererUrl()`, `enableDevToolsShortcut()`                                    |
-| `main/context-menu.ts`             | The right-click menu view and every menu action                                                                                                                    |
-| `main/page-status.ts`              | The page-status view: failed loads (and their retries), crashes, hangs, slow starts, and its buttons                                                               |
-| `main/presence.ts`                 | Discord Rich Presence: follows now-playing and the `discord.*` settings, spaces updates, reconnects; `getPresenceStatus` for settings                              |
-| `main/lyrics.ts`                   | Synced lyrics from LRCLIB: looks up only while the pane or the showcase is open, settles on a track first, caches for the session (§18)                            |
-| `main/audio.ts`                    | The audio engine: the hidden view that captures SoundCloud's output, every plugin's filters, stepping aside (§21)                                                  |
-| `main/visualizer.ts`               | The Visualizer: the look a plugin asked for in each place, which places are on screen, and so whether the engine listens (§22); the strip's view is in window.ts   |
-| `main/discord-ipc.ts`              | Our own small client for the Discord app's local pipe (no Electron, tested against a real pipe)                                                                    |
-| `main/now-playing.ts`              | The one copy of "what is playing": `getNowPlaying`, `setNowPlaying`, `onNowPlayingChange`                                                                          |
-| `main/session.ts`                  | `hardenSession`, permission allowlist, `routeNewWindowsToBrowser`, `isInternalUrl`, `openInBrowser`                                                                |
-| `main/settings-store.ts`           | electron-store wrapper: `get`, `getAll`, `set`, `reset`. Lazy — built on first use                                                                                 |
-| `main/content-css.ts`              | `buildContentCss()`: the one stylesheet injected into SoundCloud's page (pure, tested)                                                                             |
-| `main/window-glass.ts`             | Loads the Windows addon and enables or disables the native backdrop (§17)                                                                                          |
-| `main/themes.ts`                   | `listThemes()`, `findTheme()`, hot reload (`watchUserThemes`), editable copies, `soundCloudPaletteCss()`; reads `resources/themes/` and `<userData>/themes/` (§17) |
-| `main/theme-pictures.ts`           | A picture of SoundCloud's page wearing each theme for the gallery: shipped ones, then the user's own, taken a few seconds after a theme is on screen (§17)         |
-| `main/background.ts`               | The Background setting's own picture: the open dialog, shrinking it to our JPEG in the profile, `pictureDataUri()`, `pictureThumbnail()` (§17)                     |
-| `main/chrome-theme.ts`             | A theme's `chrome` sections into our own views: `themeChromeView()`, `setChromeTheme()`                                                                            |
-| `main/blocker.ts` + `net-rules.ts` | Ad/tracker blocking and the never-filter allowlist                                                                                                                 |
-| `main/diagnostics.ts`              | Dev-only network and page-error log, `whoAnswered()` (SoundCloud vs DataDome)                                                                                      |
-| `main/tray.ts`                     | Tray icon and menu; its Play/Pause, Next and Previous go through `main/playback.ts` (§23)                                                                          |
-| `main/updater.ts`                  | The auto-updater over electron-updater: when to check, download and install, the notification, `getUpdateStatus` for settings (§20)                                |
-| `main/relaunch.ts`                 | `relaunchAfterQuit()`: every restart, so a relaunched copy can start on Linux and from an AppImage (§1)                                                            |
-| `main/go-to-url.ts`                | `resolveGoToUrl()` for the menu's "Go to URL" prompt                                                                                                               |
-| `main/focus-cycle.ts`              | Where F6 / Shift+F6 moves focus (`moveFocusFrom`): the bar, the page and our panels; the keys are `main/shortcuts.ts`'s                                            |
-| `main/shortcuts.ts`                | Every shortcut in Settings → Shortcuts: in-window keys in `before-input-event`, opted-in keys via `globalShortcut` (§23)                                           |
-| `main/playback.ts`                 | Playback control, the one way to SoundCloud's player from outside its page; the volume keys (§23)                                                                  |
-| `main/start-page.ts`               | "On startup, open": `startUrl()` for the first load, `rememberLastPage()` keeps `<userData>/last-page.json` for "Where you left off"                               |
-| `main/sign-out-loop.ts`            | `watchSignOutLoop()`: SoundCloud's page signing itself out over and over on a sign-in it cannot clear; clears that sign-in (§10)                                   |
-| `main/onboarding.ts`               | The first-run welcome's record in the profile (`<userData>/onboarding.json`): `shouldOnboard()`, `recordOnboardingFinished()` (§9)                                 |
-| `main/plugins.ts`                  | The plugin service: finds plugins, records approvals, runs each in its own process, answers its calls (§16)                                                        |
-| `main/plugin-host.ts`              | The entry point of a plugin's own utility process: relays messages, makes its https requests                                                                       |
-| `main/plugin-sandbox.ts`           | `runPlugin()`: the `vm` context and the `bsc` API. No Electron, so it is tested directly                                                                           |
-| `main/downloads.ts`                | `saveDownload()`: a plugin's `bsc.downloads.save`, every part into a `.part` file, renamed only once all is written (§16)                                          |
-| `main/secrets.ts`                  | `safeStorage`-encrypted secrets, namespaced; refuses where there is no real encryption                                                                             |
-| `main/json-file.ts`                | Crash-safe JSON files in the profile: write to a temp file, then rename                                                                                            |
-| `main/env.ts`                      | `isDev`                                                                                                                                                            |
+| File                               | Owns                                                                                                                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main/index.ts`                    | Startup order, the Widevine wait, single-instance lock, `registerIpc()` (every IPC handler and its sender check), `applyLiveSettings()`, broadcasts                    |
+| `main/window.ts`                   | `Shell` type, `createShell()`, `layout()`, every overlay view, `applyContentCss()`, `rendererUrl()`, `enableDevToolsShortcut()`                                        |
+| `main/context-menu.ts`             | The right-click menu view and every menu action                                                                                                                        |
+| `main/page-status.ts`              | The page-status view: failed loads (and their retries), crashes, hangs, slow starts, and its buttons                                                                   |
+| `main/presence.ts`                 | Discord Rich Presence: follows now-playing and the `discord.*` settings, spaces updates, reconnects; `getPresenceStatus` for settings                                  |
+| `main/lyrics.ts`                   | Synced lyrics from LRCLIB: looks up only while the pane or the showcase is open, settles on a track first, caches for the session (§18)                                |
+| `main/audio.ts`                    | The audio engine: the hidden view that captures SoundCloud's output, every plugin's filters, stepping aside (§21)                                                      |
+| `main/visualizer.ts`               | The Visualizer: the look a plugin asked for in each place, which places are on screen, and so whether the engine listens (§22); the strip's view is in window.ts       |
+| `main/discord-ipc.ts`              | Our own small client for the Discord app's local pipe (no Electron, tested against a real pipe)                                                                        |
+| `main/now-playing.ts`              | The one copy of "what is playing": `getNowPlaying`, `setNowPlaying`, `onNowPlayingChange`                                                                              |
+| `main/session.ts`                  | `hardenSession`, permission allowlist, `routeNewWindowsToBrowser`, `isInternalUrl`, `openInBrowser`                                                                    |
+| `main/settings-store.ts`           | electron-store wrapper: `get`, `getAll`, `set`, `reset`. Lazy — built on first use                                                                                     |
+| `main/content-css.ts`              | `buildContentCss()`: the one stylesheet injected into SoundCloud's page (pure, tested)                                                                                 |
+| `main/window-glass.ts`             | Loads the Windows addon and enables or disables the native backdrop (§17)                                                                                              |
+| `main/themes.ts`                   | `listThemes()`, `findTheme()`, hot reload (`watchUserThemes`), editable copies, `soundCloudPaletteCss()`; reads `resources/themes/` and `<userData>/themes/` (§17)     |
+| `main/languages.ts`                | The language files, shipped and the user's, and which one the app speaks: `startLanguage()` before anything is shown, `listLanguages()`, `openLanguagesFolder()` (§24) |
+| `main/theme-pictures.ts`           | A picture of SoundCloud's page wearing each theme for the gallery: shipped ones, then the user's own, taken a few seconds after a theme is on screen (§17)             |
+| `main/background.ts`               | The Background setting's own picture: the open dialog, shrinking it to our JPEG in the profile, `pictureDataUri()`, `pictureThumbnail()` (§17)                         |
+| `main/chrome-theme.ts`             | A theme's `chrome` sections into our own views: `themeChromeView()`, `setChromeTheme()`                                                                                |
+| `main/blocker.ts` + `net-rules.ts` | Ad/tracker blocking and the never-filter allowlist                                                                                                                     |
+| `main/diagnostics.ts`              | Dev-only network and page-error log, `whoAnswered()` (SoundCloud vs DataDome)                                                                                          |
+| `main/tray.ts`                     | Tray icon and menu; its Play/Pause, Next and Previous go through `main/playback.ts` (§23)                                                                              |
+| `main/updater.ts`                  | The auto-updater over electron-updater: when to check, download and install, the notification, `getUpdateStatus` for settings (§20)                                    |
+| `main/relaunch.ts`                 | `relaunchAfterQuit()`: every restart, so a relaunched copy can start on Linux and from an AppImage (§1)                                                                |
+| `main/go-to-url.ts`                | `resolveGoToUrl()` for the menu's "Go to URL" prompt                                                                                                                   |
+| `main/focus-cycle.ts`              | Where F6 / Shift+F6 moves focus (`moveFocusFrom`): the bar, the page and our panels; the keys are `main/shortcuts.ts`'s                                                |
+| `main/shortcuts.ts`                | Every shortcut in Settings → Shortcuts: in-window keys in `before-input-event`, opted-in keys via `globalShortcut` (§23)                                               |
+| `main/playback.ts`                 | Playback control, the one way to SoundCloud's player from outside its page; the volume keys (§23)                                                                      |
+| `main/start-page.ts`               | "On startup, open": `startUrl()` for the first load, `rememberLastPage()` keeps `<userData>/last-page.json` for "Where you left off"                                   |
+| `main/sign-out-loop.ts`            | `watchSignOutLoop()`: SoundCloud's page signing itself out over and over on a sign-in it cannot clear; clears that sign-in (§10)                                       |
+| `main/onboarding.ts`               | The first-run welcome's record in the profile (`<userData>/onboarding.json`): `shouldOnboard()`, `recordOnboardingFinished()` (§9)                                     |
+| `main/plugins.ts`                  | The plugin service: finds plugins, records approvals, runs each in its own process, answers its calls (§16)                                                            |
+| `main/plugin-host.ts`              | The entry point of a plugin's own utility process: relays messages, makes its https requests                                                                           |
+| `main/plugin-words.ts`             | A plugin's own texts in the app's language, then in English: built-ins' from the app's language files, the user's from the plugin's `languages/` (§16, §24)            |
+| `main/plugin-sandbox.ts`           | `runPlugin()`: the `vm` context and the `bsc` API. No Electron, so it is tested directly                                                                               |
+| `main/downloads.ts`                | `saveDownload()`: a plugin's `bsc.downloads.save`, every part into a `.part` file, renamed only once all is written (§16)                                              |
+| `main/secrets.ts`                  | `safeStorage`-encrypted secrets, namespaced; refuses where there is no real encryption                                                                                 |
+| `main/json-file.ts`                | Crash-safe JSON files in the profile: write to a temp file, then rename                                                                                                |
+| `main/env.ts`                      | `isDev`                                                                                                                                                                |
 
 ### Key shared files
 
 | File                        | Owns                                                                                                                                                                                 |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `shared/ipc.ts`             | `CH` (every channel name), `ChromeApi` (the `window.bsc` type), `NavState`, `WindowState`                                                                                            |
-| `shared/settings-schema.ts` | `SETTINGS`, `SECTIONS`, `Settings`, `SettingKey`, `coerce`, `coerceAll`, `defaults`                                                                                                  |
+| `shared/language.ts`        | `t()`: every text on screen, by its key in en.json, with `{placeholders}` and plural forms; `setLanguage`, `optionalText`, `splitTags`, `directionOf` (§24)                          |
+| `shared/language-file.ts`   | What a language file may hold: `readLanguageFile()` (its mistakes, what it misses), `keysToTranslate()`, `languageCode()`, `pickLanguage()`                                          |
+| `shared/setting-words.ts`   | A setting's words from en.json: `settingLabel`, `settingHelp`, `optionLabel`, `sectionLabel`, `groupLabel`, `appliesNote`                                                            |
+| `shared/settings-schema.ts` | `SETTINGS`, `SECTIONS`, `Settings`, `SettingKey`, `coerce`, `coerceAll`, `defaults`: what each setting is, none of its words                                                         |
 | `shared/changelog.ts`       | `changelogEntry()`: one version's entry of CHANGELOG.md as plain blocks, for Settings → About's "What's new" (never markup)                                                          |
 | `shared/theme-pictures.ts`  | `pictureBox()`, `composeLayers()` (our views' captures into one picture of the whole window), `mostlyOneColour()` (a page that has not drawn yet)                                    |
-| `shared/settings-search.ts` | Search in Settings: `searchSettings()` (every word, name matches first), `markMatches()`, `OTHER_ENTRIES` (the buttons and keys that are not schema rows)                            |
+| `shared/settings-search.ts` | Search in Settings: `searchSettings()` (every word, name matches first), `markMatches()`, `otherEntries()` (the buttons and keys that are not schema rows)                           |
 | `shared/now-playing.ts`     | `PlayerReading`, `NowPlaying`, `readNowPlaying()` and its cleaners                                                                                                                   |
 | `shared/page-theme.ts`      | `PageTheme`, `detectPageTheme()`, `overlayTheme()` (a theme's `@mode` beats SoundCloud's setting)                                                                                    |
 | `shared/context-menu.ts`    | `ContextMenuRequest`, `CONTEXT_MENU_ACTIONS`, `cleanUrl`, `shortUrl`, `elide`                                                                                                        |
@@ -331,66 +340,68 @@ type-only imports are fine.
 `window.bsc` (type `ChromeApi`, implemented in `src/preload/chrome.ts`) exists only in our own
 views:
 
-| Method                                                      | Kind           | Main accepts it from (sender check)                                                                                           |
-| ----------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `platform`                                                  | value          | —                                                                                                                             |
-| `minimize`, `maximizeToggle`, `close`                       | send           | `fromChrome` = header, embedded                                                                                               |
-| `back`, `forward`, `reload`, `stop`                         | send           | `fromChrome`; `stop` while `NavState.loading`; `reload` from the settings view too ("Reload SoundCloud")                      |
-| `toggleSettings`, `toggleMenuBar`                           | send           | `fromChrome`                                                                                                                  |
-| `closeSettings`                                             | send           | the settings view only                                                                                                        |
-| `getSettings`, `setSetting`, `listThemes`                   | invoke         | `fromSettingsUi` = header, embedded, settings, onboarding                                                                     |
-| `copyTheme`, `openThemesFolder`, `openThemeFile`            | invoke/send    | `fromSettingsUi`; none takes a path                                                                                           |
-| `getBackgroundPicture`, `chooseBackgroundPicture`           | invoke         | `fromSettingsUi`; main shows the dialog, so no path ever crosses IPC                                                          |
-| `getThemePictures`, `onThemePicturesChanged`                | invoke/sub     | `fromSettingsUi`; `data:` JPEGs by theme id, pushed to the settings view when one is taken (§17)                              |
-| `onThemesChanged`                                           | subscribe      | pushed to the settings view when the themes folder changes                                                                    |
-| `contextMenuAction`, `goToUrl`, `closeContextMenu`          | send/invoke    | the context-menu view only                                                                                                    |
-| `getNowPlaying`                                             | invoke         | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView                        |
-| `onNavState`                                                | subscribe      | pushed to header                                                                                                              |
-| `onWindowState`                                             | subscribe      | pushed to header, embedded                                                                                                    |
-| `onSettingsChanged`                                         | subscribe      | pushed to header, settings, onboarding (`broadcastSettings`)                                                                  |
-| `onPageTheme`                                               | subscribe      | pushed to embedded, player, the Visualizer strip (and on their load)                                                          |
-| `onContextMenu`                                             | subscribe      | pushed to the context-menu view                                                                                               |
-| `onNowPlaying`                                              | subscribe      | pushed to all nine of our views (`broadcastNowPlaying`)                                                                       |
-| `toggleLyrics`                                              | send           | `fromChrome`, or the player-bar view                                                                                          |
-| `closeLyrics`, `retryLyrics`, `nudgeLyrics`                 | send           | the lyrics view only; a nudge must be exactly ±0.5                                                                            |
-| `getLyrics`                                                 | invoke         | the lyrics view or the showcase                                                                                               |
-| `onLyrics`                                                  | subscribe      | pushed to the lyrics view and the showcase (`onLyricsChange`)                                                                 |
-| `onLyricsShown`                                             | subscribe      | pushed to the player view: whether the pane is open                                                                           |
-| `openShowcase`                                              | send           | `fromChrome`, or the player-bar view                                                                                          |
-| `closeShowcase`                                             | send           | the showcase view only                                                                                                        |
-| `showcasePlayback`, `showcaseVolume`, `getShowcaseControls` | send/invoke    | the showcase view only; through `main/playback.ts` (§19, §23)                                                                 |
-| `onAudioConfig`, `reportAudio`                              | subscribe/send | the audio engine's view only (`isAudioView`); reports are shaped by `readAudioReport`                                         |
-| `reportVisualFrame`                                         | send           | the audio engine's view only (`isAudioView`); every frame shaped by `readVisualFrame`                                         |
-| `onVisualFrame`                                             | subscribe      | to the showcase, the strip, the view of its own and the backdrop while drawn, ~60 a second; channels for MilkDrop             |
-| `getVisualizer`, `onVisualizer`                             | invoke/sub     | the showcase, the strip, the view or the backdrop (`fromShowcase`, `fromVisualStrip`, `fromVisualView`, `fromVisualBackdrop`) |
-| `onVisualBackdropStep`                                      | subscribe      | pushed to the backdrop: step MilkDrop's preset ±1, from its shortcuts or the right-click menu                                 |
-| `toggleVisualView`                                          | send           | `fromChrome`, or the player-bar view                                                                                          |
-| `closeVisualView`                                           | send           | the view of its own only                                                                                                      |
-| `reportVisualViewLook`                                      | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                         |
-| `onVisualViewState`                                         | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                                       |
-| `downloadPlaying`                                           | send           | the player view only; to the plugin offering Download (`pressDownload`, main/plugins.ts)                                      |
-| `onDownloadButton`                                          | subscribe      | pushed to the player view: whether a plugin offers Download, and whether a press is being answered                            |
-| `pageStatusAction`                                          | send           | the status view only; re-checked against `shell.pageStatus`                                                                   |
-| `onPageStatus`                                              | subscribe      | pushed to the status view (on its load and on every change)                                                                   |
-| `listPlugins`, `setPluginEnabled`, `setPluginSetting`       | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                 |
-| `pluginAction`, `openPluginsFolder`                         | send           | `fromSettingsUi`                                                                                                              |
-| `onPluginsChanged`                                          | subscribe      | pushed to the settings view and the welcome while open (`broadcastPlugins`)                                                   |
-| `getSafeMode`                                               | invoke         | `fromSettingsUi`; `true` when started with `--safe-mode`                                                                      |
-| `getSettingsAtLaunch`                                       | invoke         | `fromSettingsUi`; the `applies: 'restart'` settings as this launch read them                                                  |
-| `restartApp`                                                | send           | the settings view only; `relaunchAfterQuit()` then quit ("Restart now")                                                       |
-| `importBrowserSession`                                      | invoke         | the settings view, or the welcome's sign-in step; main shows the file dialog                                                  |
-| `finishOnboarding`                                          | send           | the welcome only; closes it, then SoundCloud's sign-in page when asked (`firstPage`)                                          |
-| `openOnboarding`                                            | send           | the settings view only ("Show the welcome again" in About)                                                                    |
-| `getGlassStatus`                                            | invoke         | `fromSettingsUi`; `GlassStatus`: whether Glass is under the window, or why not                                                |
-| `getShortcutStatus`, `onShortcutStatus`                     | invoke/sub     | `fromSettingsUi`; pushed to the settings view (`broadcastShortcutStatus`)                                                     |
-| `recordingShortcut`                                         | send           | the settings view only; no shortcut answers while it records (§23)                                                            |
-| (no method) `CH.focusArrived`                               | pushed         | to the view F6 moved focus into; the chrome preload itself puts focus on a control                                            |
-| `getWidevineSkipped`                                        | invoke         | `fromSettingsUi`; `true` after "Continue without Widevine", until Widevine arrives                                            |
-| `resetSettings`, `clearSiteData`                            | invoke         | the settings view only (`fromSettingsView`); each answers whether it worked                                                   |
-| `getPresenceStatus`, `retryPresence`                        | invoke/send    | `fromSettingsUi`                                                                                                              |
-| `onPresenceStatus`                                          | subscribe      | pushed to the settings view while it is open (`broadcastPresenceStatus`)                                                      |
-| `getUpdateStatus`, `updateAction`                           | invoke/send    | `fromSettingsUi`; the action must pass `isUpdateAction`                                                                       |
-| `onUpdateStatus`                                            | subscribe      | pushed to the settings view while it is open (`broadcastUpdateStatus`)                                                        |
+| Method                                                      | Kind           | Main accepts it from (sender check)                                                                                                 |
+| ----------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`                                                  | value          | —                                                                                                                                   |
+| `language`                                                  | value          | any view of ours, not SoundCloud's page; the one `sendSync`, asked by the preload as a view opens, so main must always answer (§24) |
+| `listLanguages`, `openLanguagesFolder`                      | invoke/send    | `fromSettingsUi`; the folder takes no path                                                                                          |
+| `minimize`, `maximizeToggle`, `close`                       | send           | `fromChrome` = header, embedded                                                                                                     |
+| `back`, `forward`, `reload`, `stop`                         | send           | `fromChrome`; `stop` while `NavState.loading`; `reload` from the settings view too ("Reload SoundCloud")                            |
+| `toggleSettings`, `toggleMenuBar`                           | send           | `fromChrome`                                                                                                                        |
+| `closeSettings`                                             | send           | the settings view only                                                                                                              |
+| `getSettings`, `setSetting`, `listThemes`                   | invoke         | `fromSettingsUi` = header, embedded, settings, onboarding                                                                           |
+| `copyTheme`, `openThemesFolder`, `openThemeFile`            | invoke/send    | `fromSettingsUi`; none takes a path                                                                                                 |
+| `getBackgroundPicture`, `chooseBackgroundPicture`           | invoke         | `fromSettingsUi`; main shows the dialog, so no path ever crosses IPC                                                                |
+| `getThemePictures`, `onThemePicturesChanged`                | invoke/sub     | `fromSettingsUi`; `data:` JPEGs by theme id, pushed to the settings view when one is taken (§17)                                    |
+| `onThemesChanged`                                           | subscribe      | pushed to the settings view when the themes folder changes                                                                          |
+| `contextMenuAction`, `goToUrl`, `closeContextMenu`          | send/invoke    | the context-menu view only                                                                                                          |
+| `getNowPlaying`                                             | invoke         | `fromOurViews` = header, settings, embedded, player, contextMenu, status, lyrics, showcase, visualView                              |
+| `onNavState`                                                | subscribe      | pushed to header                                                                                                                    |
+| `onWindowState`                                             | subscribe      | pushed to header, embedded                                                                                                          |
+| `onSettingsChanged`                                         | subscribe      | pushed to header, settings, onboarding (`broadcastSettings`)                                                                        |
+| `onPageTheme`                                               | subscribe      | pushed to embedded, player, the Visualizer strip (and on their load)                                                                |
+| `onContextMenu`                                             | subscribe      | pushed to the context-menu view                                                                                                     |
+| `onNowPlaying`                                              | subscribe      | pushed to all nine of our views (`broadcastNowPlaying`)                                                                             |
+| `toggleLyrics`                                              | send           | `fromChrome`, or the player-bar view                                                                                                |
+| `closeLyrics`, `retryLyrics`, `nudgeLyrics`                 | send           | the lyrics view only; a nudge must be exactly ±0.5                                                                                  |
+| `getLyrics`                                                 | invoke         | the lyrics view or the showcase                                                                                                     |
+| `onLyrics`                                                  | subscribe      | pushed to the lyrics view and the showcase (`onLyricsChange`)                                                                       |
+| `onLyricsShown`                                             | subscribe      | pushed to the player view: whether the pane is open                                                                                 |
+| `openShowcase`                                              | send           | `fromChrome`, or the player-bar view                                                                                                |
+| `closeShowcase`                                             | send           | the showcase view only                                                                                                              |
+| `showcasePlayback`, `showcaseVolume`, `getShowcaseControls` | send/invoke    | the showcase view only; through `main/playback.ts` (§19, §23)                                                                       |
+| `onAudioConfig`, `reportAudio`                              | subscribe/send | the audio engine's view only (`isAudioView`); reports are shaped by `readAudioReport`                                               |
+| `reportVisualFrame`                                         | send           | the audio engine's view only (`isAudioView`); every frame shaped by `readVisualFrame`                                               |
+| `onVisualFrame`                                             | subscribe      | to the showcase, the strip, the view of its own and the backdrop while drawn, ~60 a second; channels for MilkDrop                   |
+| `getVisualizer`, `onVisualizer`                             | invoke/sub     | the showcase, the strip, the view or the backdrop (`fromShowcase`, `fromVisualStrip`, `fromVisualView`, `fromVisualBackdrop`)       |
+| `onVisualBackdropStep`                                      | subscribe      | pushed to the backdrop: step MilkDrop's preset ±1, from its shortcuts or the right-click menu                                       |
+| `toggleVisualView`                                          | send           | `fromChrome`, or the player-bar view                                                                                                |
+| `closeVisualView`                                           | send           | the view of its own only                                                                                                            |
+| `reportVisualViewLook`                                      | send           | the view of its own only; one of its looks, so the engine sends MilkDrop the channels                                               |
+| `onVisualViewState`                                         | subscribe      | pushed to the player view: whether the view of its own can open, and whether it is open                                             |
+| `downloadPlaying`                                           | send           | the player view only; to the plugin offering Download (`pressDownload`, main/plugins.ts)                                            |
+| `onDownloadButton`                                          | subscribe      | pushed to the player view: whether a plugin offers Download, and whether a press is being answered                                  |
+| `pageStatusAction`                                          | send           | the status view only; re-checked against `shell.pageStatus`                                                                         |
+| `onPageStatus`                                              | subscribe      | pushed to the status view (on its load and on every change)                                                                         |
+| `listPlugins`, `setPluginEnabled`, `setPluginSetting`       | invoke         | `fromSettingsUi`; the two setters answer `{ plugins, error }`                                                                       |
+| `pluginAction`, `openPluginsFolder`                         | send           | `fromSettingsUi`                                                                                                                    |
+| `onPluginsChanged`                                          | subscribe      | pushed to the settings view and the welcome while open (`broadcastPlugins`)                                                         |
+| `getSafeMode`                                               | invoke         | `fromSettingsUi`; `true` when started with `--safe-mode`                                                                            |
+| `getSettingsAtLaunch`                                       | invoke         | `fromSettingsUi`; the `applies: 'restart'` settings as this launch read them                                                        |
+| `restartApp`                                                | send           | the settings view only; `relaunchAfterQuit()` then quit ("Restart now")                                                             |
+| `importBrowserSession`                                      | invoke         | the settings view, or the welcome's sign-in step; main shows the file dialog                                                        |
+| `finishOnboarding`                                          | send           | the welcome only; closes it, then SoundCloud's sign-in page when asked (`firstPage`)                                                |
+| `openOnboarding`                                            | send           | the settings view only ("Show the welcome again" in About)                                                                          |
+| `getGlassStatus`                                            | invoke         | `fromSettingsUi`; `GlassStatus`: whether Glass is under the window, or why not                                                      |
+| `getShortcutStatus`, `onShortcutStatus`                     | invoke/sub     | `fromSettingsUi`; pushed to the settings view (`broadcastShortcutStatus`)                                                           |
+| `recordingShortcut`                                         | send           | the settings view only; no shortcut answers while it records (§23)                                                                  |
+| (no method) `CH.focusArrived`                               | pushed         | to the view F6 moved focus into; the chrome preload itself puts focus on a control                                                  |
+| `getWidevineSkipped`                                        | invoke         | `fromSettingsUi`; `true` after "Continue without Widevine", until Widevine arrives                                                  |
+| `resetSettings`, `clearSiteData`                            | invoke         | the settings view only (`fromSettingsView`); each answers whether it worked                                                         |
+| `getPresenceStatus`, `retryPresence`                        | invoke/send    | `fromSettingsUi`                                                                                                                    |
+| `onPresenceStatus`                                          | subscribe      | pushed to the settings view while it is open (`broadcastPresenceStatus`)                                                            |
+| `getUpdateStatus`, `updateAction`                           | invoke/send    | `fromSettingsUi`; the action must pass `isUpdateAction`                                                                             |
+| `onUpdateStatus`                                            | subscribe      | pushed to the settings view while it is open (`broadcastUpdateStatus`)                                                              |
 
 Every `on…` returns an unsubscribe function. A new view that needs one of the gated methods must
 be added to that sender check, and to the matching broadcast list if it needs pushes.
@@ -417,9 +428,16 @@ be added to that sender check, and to the matching broadcast list if it needs pu
 
 Each view is `src/renderer/<entry>/{index.html, main.ts, <Name>.svelte}`.
 
-- `main.ts` is always: import `mount` from svelte, import `'../tokens.css'`, find `#app` (throw if
-  missing), `mount(Component, { target })`. The one exception is `renderer/audio`, which has no UI:
-  its `main.ts` is the audio engine's graph and mounts nothing (§21).
+- `main.ts` is always: import `'../tokens.css'`, then `startView(Component)` from
+  `lib/start-view.ts`, which sets the language and the direction before it mounts into `#app`
+  (§24). The one exception is `renderer/audio`, which has no UI: its `main.ts` is the audio engine's
+  graph and mounts nothing (§21).
+- **No text in the component.** Every word someone reads or hears is `t('its.key')`, its English in
+  `resources/languages/en.json` (§24); `language-texts.test.ts` parses the components for others.
+- **Start and end, not left and right**, in our own panels (`margin-inline-start`,
+  `inset-inline-end`, `text-align: start`), so they turn round for a language written from right to
+  left. What lines up with SoundCloud's page, or is not reading order (the bar, the player buttons,
+  graphs, progress, key chips), says `dir="ltr"` instead (DESIGN.md, "Languages").
 - `index.html` carries the CSP — copy it exactly:
   `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'`.
   No remote scripts, styles or fonts, ever. **Artwork from `https://*.sndcdn.com` is blocked by
@@ -626,14 +644,20 @@ content.ts watchPlayer()  --CH.trackUpdate (PlayerReading)-->  index.ts fromSoun
 ## 9. Settings
 
 `src/shared/settings-schema.ts` is the single source of truth. **Adding a setting is one entry in
-`SETTINGS`** — the type, the settings form, defaults and validation all follow.
+`SETTINGS`, and its words in `resources/languages/en.json`** (`settings.<key>.label`, `.help`,
+`.options.<option>`; `shared/setting-words.ts` reads them) — the type, the settings form, defaults
+and validation all follow. A setting with no label does not compile.
 
 - Kinds: `boolean` (drawn as a switch, `Switch.svelte`), `number` (`min`, `max`, `step`; `unit`
   prints "%" beside it, `slider: true` draws the Background's slider instead of a typed field),
-  `enum` (`options`, `labels`; `tiles: true` draws a picture per option instead of a dropdown),
+  `enum` (`options`; `tiles: true` draws a picture per option instead of a dropdown),
   `string`, and `keys` (a shortcut: up to two key combinations, drawn as key chips you press to
   record new ones, `ShortcutKeys.svelte`; `anywhere` names its "Also in other apps" switch, §23). An
-  enum drawn as an ordinary row must label every option, or the dropdown shows raw values (pinned).
+  enum drawn as an ordinary row must have words for every option, or the dropdown shows raw values
+  (pinned).
+- **Language** (`general.language`, §24) is a `string`, since the languages are the files there are;
+  `Settings.svelte` draws it as a dropdown filled by `listLanguages`, with `LanguageStatus.svelte`
+  under it (`statusFrom: 'language'`).
 - **How a row reads** (the maintainer's choices, 2026-11-14): `group` puts a heading over a run of
   settings in their section (a group's settings must be next to each other in the schema);
   `figure` draws the window beside the row as all the layout settings have it now, the part
@@ -671,7 +695,8 @@ content.ts watchPlayer()  --CH.trackUpdate (PlayerReading)-->  index.ts fromSoun
 - **The first-run welcome** (`renderer/onboarding`, asked for by the maintainer 2026-11-15, after
   Zen's and Helium's): one question per screen, a large question and picture tiles, Enter keeps
   the answer shown and moves on, 1–9 pick a tile, Skip setup is always there. **The questions are
-  data, in `renderer/onboarding/steps.ts`**: add, remove or reword one there; each answer lists
+  data, in `renderer/onboarding/steps.ts`** (`allSteps()`; their words are en.json's `welcome.`):
+  add, remove or reorder one there; each answer lists
   the settings it writes, written at once through `setSetting` (or `setPluginEnabled` for a
   plugin), and the tile shown as chosen is the one matching what is stored. It shows on a
   profile's first launch (no `settings.json` yet: `FIRST_RUN` in index.ts, read before anything
@@ -689,11 +714,11 @@ content.ts watchPlayer()  --CH.trackUpdate (PlayerReading)-->  index.ts fromSoun
 - **Search** (Ctrl+F) finds every setting by its label and `help`, the themes and plugins by
   name and description and each plugin's own settings (read as a search starts; a plugin's
   settings land on its switch while it is off, since they are drawn only while it is on), and
-  `OTHER_ENTRIES` (shared/settings-search.ts) for the buttons and keys components draw. Choosing a match opens its section and focuses the
+  `otherEntries()` (shared/settings-search.ts) for the buttons and keys components draw. Choosing a match opens its section and focuses the
   row's control, found by a selector: `data-bsc-setting={key}` on schema rows (and Background's
   sliders), `data-bsc-theme`, `data-bsc-plugin`, `data-bsc-plugin-setting`, `data-bsc-theme-list`,
   `data-bsc-background`,
-  or an `OTHER_ENTRIES` target. A row drawn without one of these cannot be found; a new
+  or an `otherEntries()` target. A row drawn without one of these cannot be found; a new
   component row adds its attribute, and its entry if it is not a schema setting
   (`settings-search-rows.test.ts` reads the components to keep the two equal). Escape clears a
   search first, then closes.
@@ -750,6 +775,9 @@ content.ts watchPlayer()  --CH.trackUpdate (PlayerReading)-->  index.ts fromSoun
   does (`en-US,en-AU,fa` → `en-US,en-AU,en,fa`; Chromium adds the q-values). Both rules are
   pinned by tests built from real Chrome measurements. Dev builds warn at startup if
   `navigator.languages` ever stops matching the list the header was built from.
+- **The app's language is not part of the identity.** `general.language` (§24) chooses our own words
+  and nothing else: never let it reach `Identity`, the header or `navigator.languages`, which are
+  the computer's, as a browser's are. SoundCloud's page keeps the language SoundCloud gives it.
 - Take a session **by reference off the view you created** (`view.webContents.session`). Never
   `session.defaultSession`, never a partition string.
 - Permissions are default-deny with an allowlist; `mediaKeySystem` (Widevine) must stay on it.
@@ -846,8 +874,10 @@ context menu have the shortcut; embedded and player do not).
   equal to the sandbox's real globals.
 - `content.test.ts` also checks that `out/preload` holds exactly `chrome.cjs` and `content.cjs`
   (no shared chunk) when a build exists — run `npx electron-vite build` after touching preloads.
+- **Language files** are checked by `language-texts.test.ts`: every shipped file can be used, a text
+  nothing shows fails, and so does one written in a component. A missing translation does not.
 - **Renderers in a browser:** open `http://localhost:5173/<entry>/index.html` from the dev server,
-  define a mock `window.bsc`, then `await import('/<entry>/main.ts?remount=1')` to mount against
+  define a mock `window.bsc` (with a `language`: `{ code: 'en', texts: {} }` is English), then `await import('/<entry>/main.ts?remount=1')` to mount against
   the mock. `electron-vite dev --rendererOnly` still starts the app on the dev profile (measured
   2026-11-14); to serve the renderers with no app at all, run Vite's own `createServer` with
   `root: 'src/renderer'`, the svelte plugin (`configFile: svelte.config.js`) and the `@shared` /
@@ -932,6 +962,11 @@ plugins.ts (main)  reads plugin.json + the script, checks approvals
 
 Rules that hold this together:
 
+- **A plugin's words are translated too**: `bsc.t(key, values)` and `bsc.language`, from the plugin's
+  own `languages/<code>.json`; the built-ins' are in the app's language files, under
+  `plugins.<id>.`, so a language stays one file. The panel's texts (name, description, settings) are
+  translated in `view()` by `translateManifest`; a built-in's plugin.json keeps the English, equal
+  to en.json's (pinned). Everything else goes by id, never by a translated name.
 - **The process is the isolation; the sandbox is not security.** A plugin that crashes or loops
   cannot freeze the app. But Node's `vm` is no security boundary, and Node's `--permission` flag
   does nothing in a utility process (measured 2026-10-27) — so permissions bind honest plugins,
@@ -1661,3 +1696,52 @@ Rules that hold this together:
   the page and the panels beside it, not from Settings, the welcome, the showcase or the
   right-click menu, where they would reach behind what the user is looking at. An action answering
   false leaves the key to the view.
+
+---
+
+## 24. Languages
+
+```
+resources/languages/<code>.json (shipped) + <userData>/languages/<code>.json (the user's, which wins)
+  --main/languages.ts startLanguage(general.language)--> setLanguage() in main, first thing at startup
+        'system': the first of the computer's languages there is a file for, else English
+  --CH.languageGet (sendSync, as each view opens)--> window.bsc.language
+        --lib/start-view.ts--> setLanguage(), <html lang dir>, then the component mounts
+  --plugin-words.ts, in the start message--> bsc.t / bsc.language in each plugin's process
+t('key', values) = that language's text, or en.json's
+```
+
+Asked for in issue #140; decided by the maintainer 2026-12-24: keys in one `en.json`, a restart to
+switch, a languages folder in the profile, and right-to-left from the start. English is the only
+language shipped so far; others come from contributors. The translators' guide is
+`docs/TRANSLATING.md`.
+
+Rules that hold this together:
+
+- **One file per language, and nothing else to change.** A language is found by its file's name (a
+  BCP 47 code). `en.json` has every key; a file missing some, or still in English in places, works,
+  and shows English there. Never make a missing translation fail a test: a feature must not wait for
+  its translators. `npm run languages` lists what each one misses.
+- **`t` runs inside a function, never while a module loads**, when the language is not known yet: a
+  text in a module constant would stay English for good. ESLint refuses it (`no-restricted-syntax`
+  in eslint.config.js). In a component's `<script>` it is fine: that runs as the view mounts.
+- **Keys are checked by the compiler** (`MessageKey` is en.json's own keys). `optionalText` is only
+  for a key put together at run time that may not exist, such as a setting's `help`.
+- **Whole sentences, never pieces**: word order and endings differ. `count` picks the plural form by
+  the language's own rules (`Intl.PluralRules`; the `_one`, `_few`, `_other` endings translation
+  tools know), and `Intl.ListFormat` joins lists.
+- **A text is never HTML.** A link inside a sentence is `<link>…</link>` in the text, cut out by
+  `splitTags` and drawn by `lib/Sentence.svelte`.
+- **A language file is untrusted input**: `readLanguageFile` keeps only texts with known keys and the
+  English text's placeholders, and says what it left out (`mistakes`, shown under the setting to
+  whoever is writing the file). It never throws, and an unreadable file means English.
+- **The language is a synchronous value in the preload**, not something a view asks for later: main
+  pushes a view its first state as soon as it has loaded, and a view still waiting to mount would
+  miss it. It is the only `sendSync`, so its handler must set `returnValue` on every path.
+- **Stay in English**: logs, plugin.json's and language files' own errors, Chromium's and the
+  updater's messages quoted inside ours, "What's new" (CHANGELOG.md), theme names, and every text
+  on SoundCloud's page, which is not ours to change (§7).
+- **The Discord card's buttons are cut at 32 characters** (`MAX_BUTTON`, shared/presence.ts): Discord
+  refuses the whole update for a longer one. A test holds shipped languages to it.
+- **Seen in** a made-up long language and a made-up right-to-left one, every view, 2026-12-24. Not
+  yet seen: a real translation, and the tray and system dialogs in anything but English.

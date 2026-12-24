@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   // The image Discord holds as our badge (PRESENCE_LOGO), so the preview shows what friends see.
   import badgeUrl from '../../../resources/discord-logo.png?url'
+  import { t } from '@shared/language'
   import { buildActivity, PRESENCE_LOGO } from '@shared/presence'
   import type { NowPlaying } from '@shared/now-playing'
   import type { Settings } from '@shared/settings-schema'
@@ -42,9 +43,9 @@
 
   /** Why there is no card, in words, when there is none. */
   const empty = $derived.by(() => {
-    if (!enabled) return 'Rich Presence is off, so Discord shows nothing.'
-    if (!nowPlaying) return 'Nothing is playing, so Discord shows no card.'
-    return 'Paused: the card clears until you play again.'
+    if (!enabled) return t('discord.preview.off')
+    if (!nowPlaying) return t('discord.preview.nothingPlaying')
+    return t('discord.preview.paused')
   })
 
   onMount(() => {
@@ -64,7 +65,7 @@
 <div class="preview" data-bsc-discord-card>
   {#if enabled && activity}
     <div class="card">
-      <p class="kind">Listening to BetterSoundCloud</p>
+      <p class="kind">{t('discord.preview.heading')}</p>
       <div class="body">
         <div class="art">
           <img
@@ -81,7 +82,7 @@
           <p class="title">{activity.details}</p>
           {#if activity.state}<p class="state">{activity.state}</p>{/if}
           {#if progress}
-            <div class="progress">
+            <div class="progress" dir="ltr">
               <span class="figures">{progress.played}</span>
               <span class="rule"><span style={`width: ${progress.share * 100}%`}></span></span>
               <span class="figures">{progress.length}</span>
@@ -93,7 +94,7 @@
         <span class="button">{button.label}</span>
       {/each}
     </div>
-    <p class="caption">What your friends see on your Discord profile, right now.</p>
+    <p class="caption">{t('discord.preview.caption')}</p>
   {:else}
     <p class="empty">{empty}</p>
   {/if}
@@ -153,7 +154,7 @@
   /* Our badge in the artwork's corner, as Discord draws the small image: a circle. */
   .badge {
     position: absolute;
-    right: -4px;
+    inset-inline-end: -4px;
     bottom: -4px;
     border: 2px solid var(--bsc-bg-secondary);
     border-radius: 50%;

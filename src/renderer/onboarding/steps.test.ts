@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaults } from '@shared/settings-schema'
-import { isChosen, STEPS, stepsFor } from './steps'
+import { allSteps, isChosen, stepsFor } from './steps'
 import type { Choice } from './steps'
 
 const DEFAULTS = defaults()
@@ -35,7 +35,7 @@ describe('stepsFor', () => {
 })
 
 describe('the answers', () => {
-  const choices = STEPS.flatMap((step) => (step.kind === 'choice' ? step.choices : []))
+  const choices = allSteps().flatMap((step) => (step.kind === 'choice' ? step.choices : []))
 
   it('write only settings that exist', () => {
     for (const choice of choices) {
@@ -44,7 +44,7 @@ describe('the answers', () => {
   })
 
   it('open each question on the default: exactly one answer matches a new profile', () => {
-    for (const step of STEPS) {
+    for (const step of allSteps()) {
       if (step.kind !== 'choice') continue
       const chosen = step.choices.filter((choice) => isChosen(choice, DEFAULTS))
       expect(

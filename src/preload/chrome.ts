@@ -14,6 +14,8 @@ import type {
   WindowState
 } from '@shared/ipc'
 import type { SettingKey, Settings } from '@shared/settings-schema'
+import type { Language } from '@shared/language'
+import type { LanguageList } from '@shared/language-file'
 import type { ThemeSummary } from '@shared/themes'
 import type { PageTheme } from '@shared/page-theme'
 import type { GlassStatus } from '@shared/glass'
@@ -49,6 +51,11 @@ function subscribe<T>(channel: string, cb: (value: T) => void): () => void {
 
 const api: ChromeApi = {
   platform: process.platform,
+
+  // Waits for main's answer, as nothing else here does: a view draws with its language at hand.
+  language: ipcRenderer.sendSync(CH.languageGet) as Language,
+  listLanguages: () => ipcRenderer.invoke(CH.languagesList) as Promise<LanguageList>,
+  openLanguagesFolder: () => ipcRenderer.send(CH.languagesOpenFolder),
   minimize: () => ipcRenderer.send(CH.windowMinimize),
   maximizeToggle: () => ipcRenderer.send(CH.windowMaximizeToggle),
   close: () => ipcRenderer.send(CH.windowClose),

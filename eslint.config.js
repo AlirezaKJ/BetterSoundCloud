@@ -40,6 +40,24 @@ export default ts.config(
     }
   },
 
+  // The language is not known until main or a view sets it, after every module has loaded, so a
+  // text looked up while one loads would stay English for good (src/shared/language.ts).
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.name=/^(t|optionalText|settingLabel|settingHelp|optionLabel|sectionLabel|groupLabel|appliesNote)$/]:not(:function *)',
+          message:
+            'Look a text up inside a function. While a module loads, the language is not known yet.'
+        }
+      ]
+    }
+  },
+
   {
     files: ['src/main/**/*.ts', 'src/preload/**/*.ts'],
     languageOptions: { globals: { ...globals.node } }

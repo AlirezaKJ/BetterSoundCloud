@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { app, safeStorage } from 'electron'
+import { t } from '@shared/language'
 import { readRecord, writeJson } from './json-file'
 
 /**
@@ -32,16 +33,13 @@ function file(): string {
 /** Why secrets cannot be stored on this computer, or '' when they can. Only valid after ready. */
 export function secretsUnavailableReason(): string {
   if (!safeStorage.isEncryptionAvailable()) {
-    return 'This computer has no system keychain BetterSoundCloud can use, so secrets cannot be stored safely.'
+    return t('pluginsPage.error.noKeychain')
   }
   if (
     process.platform === 'linux' &&
     safeStorage.getSelectedStorageBackend() === 'basic_text'
   ) {
-    return (
-      'No keyring is running (GNOME Keyring or KWallet), so secrets cannot be stored safely. ' +
-      'Start one and restart BetterSoundCloud.'
-    )
+    return t('pluginsPage.error.noKeyring')
   }
   return ''
 }

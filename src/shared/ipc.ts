@@ -5,6 +5,8 @@ import type {
   ShowcaseVolumeLevel
 } from './showcase'
 import type { Settings, SettingKey } from './settings-schema'
+import type { Language } from './language'
+import type { LanguageList } from './language-file'
 import type { ThemeSummary } from './themes'
 import type { PageTheme } from './page-theme'
 import type { ContextMenuAction, ContextMenuRequest, GoToUrlResult } from './context-menu'
@@ -40,6 +42,11 @@ export const CH = {
 
   // settings renderer <-> main
   settingsGetAll: 'settings:get-all',
+  // The language our views draw in, asked for once by each as it opens (`sendSync`, the only one:
+  // a view must have it before it draws). Then the languages there are, and their folder.
+  languageGet: 'language:get',
+  languagesList: 'languages:list',
+  languagesOpenFolder: 'languages:open-folder',
   themesList: 'themes:list',
   // The Themes section: the list changes when a file in the themes folder does.
   themesChanged: 'themes:changed',
@@ -208,6 +215,12 @@ export type BrowserSessionImport = { imported: number; ignored: number; error: s
 
 export type ChromeApi = {
   readonly platform: string
+
+  /** The app's language and its texts, for `t` (renderer/lib/start-view.ts sets it). */
+  readonly language: Language
+  /** The languages there are files for, for Settings → General. Reads the files again. */
+  listLanguages(): Promise<LanguageList>
+  openLanguagesFolder(): void
   minimize(): void
   maximizeToggle(): void
   close(): void

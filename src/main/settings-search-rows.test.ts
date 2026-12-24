@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { OTHER_ENTRIES } from '@shared/settings-search'
+import { otherEntries } from '@shared/settings-search'
 
 /*
  * Search in Settings finds buttons and keys that are not schema settings by a name written in
@@ -18,12 +18,18 @@ const ALL = ['Settings.svelte', 'BrowserSession.svelte', 'Reset.svelte', 'About.
   .join('\n')
 
 describe('what search finds outside the schema', () => {
-  it('is named as the panel names it', () => {
-    for (const entry of OTHER_ENTRIES) expect(ALL).toContain(entry.name)
+  it('is named as the panel names it: by the same text of the language file', () => {
+    const search = readFileSync(
+      join(import.meta.dirname, '..', 'shared', 'settings-search.ts'),
+      'utf8'
+    )
+    const names = [...search.matchAll(/name: t\('([^']+)'\)/g)].map((match) => match[1] ?? '')
+    expect(names).toHaveLength(otherEntries().length)
+    for (const name of names) expect(ALL).toContain(`t('${name}')`)
   })
 
   it('lands on an attribute a component draws', () => {
-    for (const entry of OTHER_ENTRIES) {
+    for (const entry of otherEntries()) {
       const attribute = /^\[([a-z-]+)/.exec(entry.target)?.[1] ?? ''
       expect(ALL).toContain(attribute)
     }

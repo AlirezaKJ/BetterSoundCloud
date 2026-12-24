@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { runPlugin } from './plugin-sandbox'
+import { builtInWords } from './plugin-words'
 import type { Bridge } from './plugin-sandbox'
 import { readNowPlaying } from '@shared/now-playing'
 import type { NowPlaying } from '@shared/now-playing'
@@ -96,6 +97,7 @@ async function start(
   const running = await runPlugin(
     {
       id: 'lastfm',
+      words: builtInWords('lastfm'),
       version: '1.0.0',
       code,
       filename: 'lastfm/index.js',

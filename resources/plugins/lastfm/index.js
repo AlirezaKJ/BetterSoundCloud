@@ -306,7 +306,7 @@ async function connect() {
   try {
     const data = /** @type {{ token?: unknown }} */ (await call('auth.getToken', {}, false))
     const token = typeof data.token === 'string' ? data.token : ''
-    if (!token) throw new LastFmError(-1, 'Last.fm sent no token')
+    if (!token) throw new LastFmError(-1, bsc.t('error.noToken'))
     await bsc.openInBrowser(
       `${AUTH_PAGE}?api_key=${encodeURIComponent(keys.key)}&token=${encodeURIComponent(token)}`
     )
@@ -314,7 +314,7 @@ async function connect() {
     render()
     waitForApproval()
   } catch (error) {
-    problem = `Couldn’t start connecting: ${messageOf(error)}`
+    problem = bsc.t('error.connectStart', { message: messageOf(error) })
     render()
   }
 }
@@ -330,7 +330,7 @@ async function checkApproval() {
   if (!waiting) return
   if (Date.now() > waiting.deadline) {
     stopApproval()
-    problem = 'Last.fm didn’t hear back in time. Try connecting again.'
+    problem = bsc.t('error.approvalTimeout')
     render()
     return
   }
@@ -341,7 +341,7 @@ async function checkApproval() {
     const key = data.session?.key
     const name = data.session?.name
     if (typeof key !== 'string' || typeof name !== 'string')
-      throw new LastFmError(-1, 'Last.fm sent no session')
+      throw new LastFmError(-1, bsc.t('error.noSession'))
     await bsc.secrets.set('session', key)
     await bsc.storage.set('username', name)
     session = { key, name }
@@ -356,7 +356,7 @@ async function checkApproval() {
       return
     }
     stopApproval()
-    problem = `Couldn’t connect: ${messageOf(error)}`
+    problem = bsc.t('error.connect', { message: messageOf(error) })
     render()
   }
 }
@@ -399,7 +399,7 @@ async function credentials() {
  */
 async function call(method, params, write) {
   const keys = await credentials()
-  if (!keys) throw new LastFmError(0, 'there is no API key to use')
+  if (!keys) throw new LastFmError(0, bsc.t('error.noKey'))
 
   /** @type {Record<string, string>} */
   const signed = { ...params, method, api_key: keys.key }
@@ -417,7 +417,7 @@ async function call(method, params, write) {
         })
       : await bsc.fetch(`${API_ROOT}?${query}`)
   } catch (error) {
-    throw new LastFmError(-1, `no answer from Last.fm (${messageOf(error)})`)
+    throw new LastFmError(-1, bsc.t('error.noAnswer', { message: messageOf(error) }))
   }
 
   /** @type {unknown} */
@@ -425,13 +425,15 @@ async function call(method, params, write) {
   try {
     data = await response.json()
   } catch {
-    throw new LastFmError(-1, `Last.fm answered ${response.status}`)
+    throw new LastFmError(-1, bsc.t('error.answered', { status: response.status }))
   }
   if (data && typeof data === 'object' && 'error' in data) {
     const { error, message } = /** @type {{ error: unknown, message?: unknown }} */ (data)
     throw new LastFmError(Number(error), String(message ?? 'unknown error'))
   }
-  if (!response.ok) throw new LastFmError(-1, `Last.fm answered ${response.status}`)
+  if (!response.ok) {
+    throw new LastFmError(-1, bsc.t('error.answered', { status: response.status }))
+  }
   return data
 }
 
@@ -457,60 +459,56 @@ function handle(error) {
   if (error.code === INVALID_SESSION) {
     session = null
     void bsc.secrets.delete('session')
-    problem = 'Last.fm signed BetterSoundCloud out. Connect again to keep scrobbling.'
+    problem = bsc.t('error.signedOut')
   } else if (BAD_API_KEY.has(error.code)) {
-    problem = `Last.fm refused the API key: ${error.message}`
+    problem = bsc.t('error.badKey', { message: error.message })
   } else if (!TRY_AGAIN_LATER.has(error.code)) {
-    problem = `Last.fm said: ${error.message}`
+    problem = bsc.t('error.said', { message: error.message })
   }
   render()
 }
 
 /* ── The status line ─────────────────────────────────────────────────────────────────────── */
 
+/** Every word is in the plugin's texts, in the user's language (`bsc.t`). */
 function render() {
+  const { t } = bsc
   if (!BUILT_IN_API_KEY && !String(bsc.settings.get()['apiKey'] ?? '').trim()) {
-    bsc.status.set({
-      lead: 'No API key',
-      detail: 'This build has none built in. Enter your own Last.fm API key and secret below.'
-    })
+    bsc.status.set({ lead: t('status.noKey.state'), detail: t('status.noKey.rest') })
     bsc.actions.set([])
     return
   }
 
   if (approval) {
     bsc.status.set({
-      lead: 'Waiting for you on last.fm',
-      detail: 'Approve BetterSoundCloud on the page that opened in your browser.',
+      lead: t('status.waiting.state'),
+      detail: t('status.waiting.rest'),
       problem
     })
-    bsc.actions.set([{ id: 'cancel', label: 'Cancel' }])
+    bsc.actions.set([{ id: 'cancel', label: t('action.cancel') }])
     return
   }
 
   if (!session) {
     bsc.status.set({
-      lead: 'Not connected',
-      detail: 'Connect your Last.fm account to start scrobbling.',
+      lead: t('status.notConnected.state'),
+      detail: t('status.notConnected.rest'),
       problem
     })
-    bsc.actions.set([{ id: 'connect', label: 'Connect Last.fm account' }])
+    bsc.actions.set([{ id: 'connect', label: t('action.connect') }])
     return
   }
 
-  const waiting =
-    queue.length === 0
-      ? ''
-      : `${queue.length} ${queue.length === 1 ? 'scrobble is' : 'scrobbles are'} waiting for ` +
-        'Last.fm to answer. They’ll be sent by themselves.'
+  // `count` picks "1 scrobble is" or "2 scrobbles are", in whatever forms the language has.
+  const waiting = queue.length === 0 ? '' : t('status.queued', { count: queue.length })
   bsc.status.set({
-    lead: `Connected as ${session.name || 'your account'}`,
-    detail: lastScrobble
-      ? `Last scrobbled “${lastScrobble.track}” by ${lastScrobble.artist}.`
-      : 'Nothing scrobbled yet since BetterSoundCloud started.',
+    lead: session.name
+      ? t('status.connectedAs', { name: session.name })
+      : t('status.connected'),
+    detail: lastScrobble ? t('status.lastScrobbled', lastScrobble) : t('status.nothingYet'),
     problem: problem || waiting
   })
-  bsc.actions.set([{ id: 'disconnect', label: 'Disconnect' }])
+  bsc.actions.set([{ id: 'disconnect', label: t('action.disconnect') }])
 }
 
 /** @param {unknown} value @returns {value is Scrobble} */

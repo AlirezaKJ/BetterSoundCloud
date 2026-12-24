@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
   import type { NowPlaying } from '@shared/now-playing'
   import { LOOKS_FOR, NO_VISUALIZER, stepIndex, viewLayout } from '@shared/visualizer'
   import type { VisualLook, VisualizerConfig } from '@shared/visualizer'
@@ -24,11 +25,14 @@
   /** How long the controls and the cursor stay once the pointer stops moving. */
   const CHROME_IDLE_MS = 2500
   const LOOK_NAMES: Record<VisualLook, string> = {
-    bars: 'Bars',
-    ring: 'Around the artwork',
-    wave: 'Waveform',
-    milkdrop: 'MilkDrop'
+    bars: t('visualView.look.bars'),
+    ring: t('visualView.look.ring'),
+    wave: t('visualView.look.wave'),
+    milkdrop: t('visualView.look.milkdrop')
   }
+
+  /** The arrow that moves on along the switch: → as it reads from left to right, else ←. */
+  const NEXT = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
 
   /** MilkDrop needs WebGL on the graphics card; without it, it is not offered at all. */
   const CAN_MILKDROP = hardwareWebgl()
@@ -81,9 +85,9 @@
     const onKey = (event: KeyboardEvent): void => {
       wake()
       if (event.key === 'Escape') window.bsc.closeVisualView()
-      else if (event.key === 'ArrowRight') pick(1)
-      else if (event.key === 'ArrowLeft') pick(-1)
-      else if (event.key === 'ArrowDown') milkdrop?.step(1)
+      else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        pick(event.key === NEXT ? 1 : -1)
+      } else if (event.key === 'ArrowDown') milkdrop?.step(1)
       else if (event.key === 'ArrowUp') milkdrop?.step(-1)
     }
     window.addEventListener('keydown', onKey)
@@ -131,7 +135,7 @@
 <main
   class="room"
   class:idle={!chromeShown}
-  aria-label="Visualizer"
+  aria-label={t('common.visualizer')}
   style:--backdrop={room.inks.backdrop}
   style:--ink={room.inks.ink}
   style:--muted={room.inks.muted}
@@ -165,17 +169,17 @@
 
   {#if !playing}
     <p class="note">
-      <strong>Nothing is playing</strong>
-      <span>Play something on SoundCloud and it shows here.</span>
+      <strong>{t('common.nothingPlaying')}</strong>
+      <span>{t('common.playSomething')}</span>
     </p>
   {:else if !playing.playing}
-    <p class="note"><strong>Paused</strong></p>
+    <p class="note"><strong>{t('common.paused')}</strong></p>
   {/if}
 
   <!-- Over MilkDrop's picture the controls stand on a plate of the room's colour, so they read
        whatever it draws; over the other looks, on the room itself. -->
   <div class="controls" class:shown={chromeShown} class:plate={look === 'milkdrop'}>
-    <div class="looks" role="group" aria-label="Look">
+    <div class="looks" role="group" aria-label={t('visualView.looks')}>
       {#each offered as option (option)}
         <button
           class="look"
@@ -190,12 +194,12 @@
     </div>
 
     {#if look === 'milkdrop'}
-      <div class="preset" role="group" aria-label="Preset">
+      <div class="preset" role="group" aria-label={t('visualView.preset')}>
         <button
           class="icon"
           type="button"
-          title="Previous preset (↑)"
-          aria-label="Previous preset"
+          title={t('common.withKey', { action: t('visualView.previousPreset'), key: '↑' })}
+          aria-label={t('visualView.previousPreset')}
           onclick={() => milkdrop?.step(-1)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5" /></svg>
@@ -203,8 +207,8 @@
         <button
           class="icon"
           type="button"
-          title="Next preset (↓)"
-          aria-label="Next preset"
+          title={t('common.withKey', { action: t('visualView.nextPreset'), key: '↓' })}
+          aria-label={t('visualView.nextPreset')}
           onclick={() => milkdrop?.step(1)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
@@ -214,15 +218,13 @@
     {/if}
 
     <span class="hint">
-      {look === 'milkdrop'
-        ? '↑ ↓ change the preset · Esc closes'
-        : '← → change the look · Esc closes'}
+      {look === 'milkdrop' ? t('visualView.hint.preset') : t('visualView.hint.look')}
     </span>
     <button
       class="icon close"
       type="button"
-      title="Close the visualizer (Esc)"
-      aria-label="Close the visualizer"
+      title={t('common.withKey', { action: t('visualView.close'), key: 'Esc' })}
+      aria-label={t('visualView.close')}
       onclick={() => window.bsc.closeVisualView()}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
@@ -343,7 +345,7 @@
 
   .name {
     overflow: hidden;
-    padding-left: 4px;
+    padding-inline-start: 4px;
     color: var(--ink);
     font-size: 13px;
     text-overflow: ellipsis;
@@ -352,7 +354,7 @@
 
   .hint {
     flex: none;
-    margin-left: auto;
+    margin-inline-start: auto;
     font-size: 12px;
     color: var(--muted);
   }
@@ -399,7 +401,7 @@
     }
 
     .close {
-      margin-left: auto;
+      margin-inline-start: auto;
     }
   }
 

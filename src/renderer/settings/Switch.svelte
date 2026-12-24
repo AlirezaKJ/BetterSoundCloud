@@ -37,7 +37,8 @@
 
 <style>
   /* Off: an outlined track and a muted knob on the left, as Windows draws it. On: the accent,
-     which marks state, with a white knob on the right. */
+     which marks state, with a white knob on the right. The other way round in a language written
+     from right to left. */
   .switch {
     position: relative;
     flex: 0 0 auto;
@@ -55,7 +56,7 @@
     content: '';
     position: absolute;
     top: 3px;
-    left: 3px;
+    inset-inline-start: 3px;
     width: 12px;
     height: 12px;
     border-radius: 3px;
@@ -72,6 +73,10 @@
   .switch:checked::before {
     background: #fff;
     transform: translateX(14px);
+  }
+
+  .switch:checked:dir(rtl)::before {
+    transform: translateX(-14px);
   }
 
   .switch:disabled {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
   import { lyricClock } from '@shared/lyric-clock'
   import type { LyricsState } from '@shared/lyrics'
 
@@ -33,8 +34,8 @@
   const offsetLabel = $derived(lyrics.state === 'synced' ? formatOffset(lyrics.offset) : '')
   const credit = $derived(
     lyrics.state === 'synced' || lyrics.state === 'plain' || lyrics.state === 'instrumental'
-      ? `“${lyrics.match.track}” by ${lyrics.match.artist}`
-      : ''
+      ? t('lyrics.creditMatch', { track: lyrics.match.track, artist: lyrics.match.artist })
+      : t('lyrics.credit')
   )
 
   onMount(() => {
@@ -100,22 +101,23 @@
   })
 
   function formatOffset(seconds: number): string {
-    if (seconds === 0) return 'On time'
-    return `${seconds > 0 ? '+' : '−'}${Math.abs(seconds).toFixed(1)} s`
+    if (seconds === 0) return t('lyrics.timing.onTime')
+    const amount = `${seconds > 0 ? '+' : '−'}${Math.abs(seconds).toFixed(1)}`
+    return t('lyrics.timing.offset', { seconds: amount })
   }
 </script>
 
-<section class="pane" data-bsc-lyrics aria-label="Lyrics">
+<section class="pane" data-bsc-lyrics aria-label={t('common.lyrics')}>
   <header data-bsc-lyrics-header>
     <div class="heading">
-      <h1>{track?.title ?? 'Lyrics'}</h1>
-      {#if track?.artist}<p class="artist">{track.artist}</p>{/if}
+      <h1><bdi>{track?.title ?? t('common.lyrics')}</bdi></h1>
+      {#if track?.artist}<p class="artist"><bdi>{track.artist}</bdi></p>{/if}
     </div>
     <button
       class="close"
       type="button"
-      title="Close lyrics (Esc)"
-      aria-label="Close lyrics"
+      title={t('common.withKey', { action: t('lyrics.close'), key: 'Esc' })}
+      aria-label={t('lyrics.close')}
       onclick={() => window.bsc.closeLyrics()}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>
@@ -130,14 +132,16 @@
     class="body"
     bind:this={body}
     role="region"
-    aria-label="Lyric lines"
+    aria-label={t('lyrics.lines')}
     tabindex="0"
     data-bsc-lyrics-body
   >
     {#if lyrics.state === 'synced'}
       <ol class="lines">
         {#each lyrics.lines as line, index (index)}
+          <!-- A song keeps its own direction, whatever the app's language. -->
           <li
+            dir="auto"
             data-line={index}
             class:current={index === current}
             class:past={index < current}
@@ -148,39 +152,42 @@
               {line.text}
             {:else}
               <!-- A pause between lines: a short rest, not a glyph. -->
-              <span class="rest" role="img" aria-label="Instrumental"></span>
+              <span class="rest" role="img" aria-label={t('common.instrumental')}></span>
             {/if}
           </li>
         {/each}
       </ol>
     {:else if lyrics.state === 'plain'}
-      <p class="note">These lyrics aren’t timed, so they don’t follow the song.</p>
+      <p class="note">{t('lyrics.untimed')}</p>
       <ol class="lines untimed">
         {#each lyrics.lines as line, index (index)}
-          <li class:gap={line === ''}>{line}</li>
+          <li dir="auto" class:gap={line === ''}>{line}</li>
         {/each}
       </ol>
     {:else}
       <div class="message" role="status">
         {#if lyrics.state === 'idle'}
-          <p class="lead">Nothing is playing.</p>
-          <p class="note">Lyrics show here as soon as a track plays.</p>
+          <p class="lead">{t('lyrics.idle.state')}</p>
+          <p class="note">{t('lyrics.idle.rest')}</p>
         {:else if lyrics.state === 'loading'}
-          <p class="lead">Looking up lyrics…</p>
+          <p class="lead">{t('lyrics.loading')}</p>
           <div class="progress" aria-hidden="true"><span></span></div>
         {:else if lyrics.state === 'instrumental'}
-          <p class="lead">Instrumental.</p>
-          <p class="note">LRCLIB lists this track as having no lyrics.</p>
+          <p class="lead">{t('lyrics.instrumental.state')}</p>
+          <p class="note">{t('lyrics.instrumental.rest')}</p>
         {:else if lyrics.state === 'none'}
-          <p class="lead">No lyrics found.</p>
+          <p class="lead">{t('lyrics.none.state')}</p>
           <p class="note">
-            LRCLIB has nothing for “{lyrics.searched.track}” by {lyrics.searched.artist}.
+            {t('lyrics.none.rest', {
+              track: lyrics.searched.track,
+              artist: lyrics.searched.artist
+            })}
           </p>
         {:else if lyrics.state === 'error'}
-          <p class="lead">Couldn’t reach LRCLIB.</p>
-          <p class="note">Check your connection, then try again.</p>
+          <p class="lead">{t('lyrics.error.state')}</p>
+          <p class="note">{t('lyrics.error.rest')}</p>
           <button class="action" type="button" onclick={() => window.bsc.retryLyrics()}>
-            Try again
+            {t('common.tryAgain')}
           </button>
         {/if}
       </div>
@@ -189,41 +196,36 @@
 
   {#if lyrics.state === 'synced' && !following && current >= 0}
     <button class="action follow" type="button" onclick={() => (following = true)}>
-      Back to the current line
+      {t('lyrics.follow')}
     </button>
   {/if}
 
   <footer data-bsc-lyrics-footer>
     {#if lyrics.state === 'synced'}
-      <div class="timing" role="group" aria-label="Lyrics timing">
-        <span class="label">Timing</span>
+      <div class="timing" role="group" aria-label={t('lyrics.timing.name')}>
+        <span class="label">{t('lyrics.timing.label')}</span>
         <button
           class="step"
           type="button"
-          title="Show each line half a second earlier"
-          aria-label="Earlier"
+          title={t('lyrics.timing.earlierHint')}
+          aria-label={t('lyrics.timing.earlier')}
           onclick={() => window.bsc.nudgeLyrics(-0.5)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" /></svg>
         </button>
-        <output aria-live="polite">{offsetLabel}</output>
+        <output dir="auto" aria-live="polite">{offsetLabel}</output>
         <button
           class="step"
           type="button"
-          title="Show each line half a second later"
-          aria-label="Later"
+          title={t('lyrics.timing.laterHint')}
+          aria-label={t('lyrics.timing.later')}
           onclick={() => window.bsc.nudgeLyrics(0.5)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5" /></svg>
         </button>
       </div>
     {/if}
-    <p
-      class="credit"
-      title="Looked up on lrclib.net, a free lyrics database. BetterSoundCloud sends it the track’s title, artist and length, and only while this pane is open."
-    >
-      From LRCLIB{credit ? ` · ${credit}` : ''}
-    </p>
+    <p class="credit" title={t('lyrics.creditHint')}>{credit}</p>
   </footer>
 </section>
 
@@ -248,7 +250,8 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 12px 10px 12px 20px;
+    padding-block: 12px;
+    padding-inline: 20px 10px;
     border-bottom: 1px solid var(--bsc-border);
   }
 
@@ -437,13 +440,14 @@
 
   .follow {
     position: absolute;
-    right: 20px;
+    inset-inline-end: 20px;
     bottom: 76px;
     margin: 0;
   }
 
   footer {
-    padding: 8px 12px 10px 20px;
+    padding-block: 8px 10px;
+    padding-inline: 20px 12px;
     border-top: 1px solid var(--bsc-border);
   }
 
@@ -474,6 +478,11 @@
 
   .step:hover {
     background: var(--bsc-bg-hover);
+  }
+
+  /* Earlier and Later change places in a language written from right to left. */
+  .step svg:dir(rtl) {
+    transform: scaleX(-1);
   }
 
   output {

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, open, rename, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { t } from '@shared/language'
 import { numberedFileName, safeFileName } from '@shared/downloads'
 import type { DownloadRequest } from '@shared/downloads'
 
@@ -50,12 +51,16 @@ export async function saveDownload(
       })
       if (!response.ok) {
         throw new Error(
-          `the server answered ${response.status} for part ${index + 1} of ${request.urls.length}`
+          t('pluginsPage.download.refusedPart', {
+            status: response.status,
+            part: index + 1,
+            parts: request.urls.length
+          })
         )
       }
       const body = new Uint8Array(await response.arrayBuffer())
       bytes += body.byteLength
-      if (bytes > MAX_BYTES) throw new Error('the file would be larger than 1 GB')
+      if (bytes > MAX_BYTES) throw new Error(t('pluginsPage.download.tooLarge'))
       await file.write(body)
     }
     await file.close()

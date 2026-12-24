@@ -346,7 +346,7 @@ describe('the audio engine', () => {
     expect(view.webContents.close).toHaveBeenCalled()
     expect(engine.last()).toEqual({
       state: 'stopped',
-      message: expect.stringContaining('pitch shifter couldn’t start (CompileError)')
+      message: expect.stringMatching(/pitch shifter couldn’t start.*\(CompileError\)$/)
     })
     // Moving the key does not retry…
     engine.setAudioPitch('pitch', 4)

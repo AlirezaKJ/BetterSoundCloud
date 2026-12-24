@@ -11,6 +11,8 @@ import type {
   PluginResponse,
   PluginStatus
 } from '@shared/plugin-api'
+import { findText } from '@shared/language'
+import type { Language } from '@shared/language'
 import { httpsHost } from '@shared/plugins'
 import { graphicEqualiser } from '@shared/equaliser'
 import type { PluginCall } from '@shared/plugins'
@@ -52,6 +54,8 @@ export type PluginStart = {
   code: string
   /** For stack traces only. */
   filename: string
+  /** The plugin's own texts: in the app's language, then in English (plugin-words.ts). */
+  words: readonly [Language, Language]
   /** What the user approved. */
   permissions: string[]
   settings: Record<string, boolean | string>
@@ -132,6 +136,9 @@ export async function runPlugin(start: PluginStart, bridge: Bridge): Promise<Run
     plugin: Object.freeze({ id: start.id, version: start.version }),
     log,
     warn,
+    language: start.words[0].code,
+    t: (key: string, values?: Record<string, string | number>) =>
+      findText(start.words, key, values) ?? key,
 
     nowPlaying: Object.freeze({
       get: async () => {

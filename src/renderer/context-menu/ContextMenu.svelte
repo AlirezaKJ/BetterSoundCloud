@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
+  import { t } from '@shared/language'
   import { cleanUrl, shortUrl, elide } from '@shared/context-menu'
   import type { ContextMenuAction, ContextMenuRequest } from '@shared/context-menu'
 
@@ -87,10 +88,10 @@
     !request
       ? ''
       : request.linkURL
-        ? 'Link menu'
+        ? t('menu.name.link')
         : request.imageURL
-          ? 'Image menu'
-          : 'Page menu'
+          ? t('menu.name.image')
+          : t('menu.name.page')
   )
 
   /**
@@ -109,23 +110,23 @@
           icon: null,
           text: word
         })),
-        { action: 'add-to-dictionary', label: 'Add to dictionary', icon: 'book' }
+        { action: 'add-to-dictionary', label: t('menu.addToDictionary'), icon: 'book' }
       ])
     }
 
     if (r.isEditable) {
       groups.push([
-        { action: 'cut', label: 'Cut', icon: 'cut', disabled: !r.canCut },
-        { action: 'copy', label: 'Copy', icon: 'copy', disabled: !r.canCopy },
-        { action: 'paste', label: 'Paste', icon: 'paste', disabled: !r.canPaste },
-        { action: 'select-all', label: 'Select all', icon: 'select-all' }
+        { action: 'cut', label: t('menu.cut'), icon: 'cut', disabled: !r.canCut },
+        { action: 'copy', label: t('menu.copy'), icon: 'copy', disabled: !r.canCopy },
+        { action: 'paste', label: t('menu.paste'), icon: 'paste', disabled: !r.canPaste },
+        { action: 'select-all', label: t('menu.selectAll'), icon: 'select-all' }
       ])
     } else if (r.selectionText) {
       groups.push([
-        { action: 'copy', label: 'Copy', icon: 'copy' },
+        { action: 'copy', label: t('menu.copy'), icon: 'copy' },
         {
           action: 'search-selection',
-          label: `Search SoundCloud for “${elide(r.selectionText, 20)}”`,
+          label: t('menu.searchFor', { text: elide(r.selectionText, 20) }),
           icon: 'search'
         }
       ])
@@ -133,73 +134,90 @@
 
     if (r.linkURL) {
       const link: Item[] = [
-        { action: 'open-link-in-browser', label: 'Open link in browser', icon: 'external' },
-        { action: 'copy-link', label: 'Copy link', icon: 'link' }
+        { action: 'open-link-in-browser', label: t('menu.openLink'), icon: 'external' },
+        { action: 'copy-link', label: t('menu.copyLink'), icon: 'link' }
       ]
       if (cleanUrl(r.linkURL) !== r.linkURL) {
-        link.push({ action: 'copy-clean-link', label: 'Copy clean link', icon: 'sparkles' })
+        link.push({
+          action: 'copy-clean-link',
+          label: t('menu.copyCleanLink'),
+          icon: 'sparkles'
+        })
       }
       groups.push(link)
     }
 
     if (r.imageURL) {
       groups.push([
-        { action: 'copy-image-address', label: 'Copy image address', icon: 'image' }
+        { action: 'copy-image-address', label: t('menu.copyImageAddress'), icon: 'image' }
       ])
     }
 
     groups.push([
-      { action: 'back', label: 'Back', icon: 'back', disabled: !r.canGoBack },
-      { action: 'forward', label: 'Forward', icon: 'forward', disabled: !r.canGoForward },
-      { action: 'reload', label: 'Reload', icon: 'reload' }
+      { action: 'back', label: t('common.back'), icon: 'back', disabled: !r.canGoBack },
+      {
+        action: 'forward',
+        label: t('common.forward'),
+        icon: 'forward',
+        disabled: !r.canGoForward
+      },
+      { action: 'reload', label: t('common.reload'), icon: 'reload' }
     ])
 
-    const page: Item[] = [{ action: 'copy-page-link', label: 'Copy page link', icon: 'globe' }]
+    const page: Item[] = [
+      { action: 'copy-page-link', label: t('menu.copyPageLink'), icon: 'globe' }
+    ]
     if (cleanUrl(r.pageURL) !== r.pageURL) {
       page.push({
         action: 'copy-clean-page-link',
-        label: 'Copy clean page link',
+        label: t('menu.copyCleanPageLink'),
         icon: 'sparkles'
       })
     }
-    page.push({ action: 'go-to', label: 'Go to URL…', icon: 'go' })
+    page.push({ action: 'go-to', label: t('menu.goToUrl'), icon: 'go' })
     groups.push(page)
 
     const views: Item[] = [
-      { action: 'lyrics', label: r.lyricsOpen ? 'Hide lyrics' : 'Show lyrics', icon: 'lyrics' },
-      { action: 'showcase', label: 'Full-screen showcase', icon: 'full-screen' }
+      {
+        action: 'lyrics',
+        label: r.lyricsOpen ? t('common.hideLyrics') : t('common.showLyrics'),
+        icon: 'lyrics'
+      },
+      { action: 'showcase', label: t('common.showcase'), icon: 'full-screen' }
     ]
     // Only while the Visualizer plugin offers a view of its own.
     if (r.visualizerAvailable) {
       views.push({
         action: 'visualizer',
-        label: r.visualizerOpen ? 'Hide visualizer' : 'Show visualizer',
+        label: r.visualizerOpen ? t('common.hideVisualizer') : t('common.showVisualizer'),
         icon: 'visualizer'
       })
     }
     // Only while MilkDrop is drawn behind the page.
     if (r.backdropPresets) {
       views.push(
-        { action: 'backdrop-next-preset', label: 'Next background preset', icon: 'visualizer' },
+        {
+          action: 'backdrop-next-preset',
+          label: t('menu.nextPreset'),
+          icon: 'visualizer'
+        },
         {
           action: 'backdrop-previous-preset',
-          label: 'Previous background preset',
+          label: t('menu.previousPreset'),
           icon: 'visualizer'
         },
         {
           action: 'backdrop-like-preset',
-          label: r.backdropPresetLiked
-            ? 'Unlike this background preset'
-            : 'Like this background preset',
+          label: r.backdropPresetLiked ? t('menu.unlikePreset') : t('menu.likePreset'),
           icon: 'visualizer'
         }
       )
     }
-    views.push({ action: 'settings', label: 'Settings', icon: 'settings' })
+    views.push({ action: 'settings', label: t('common.settings'), icon: 'settings' })
     groups.push(views)
-    groups.push([{ action: 'sign-out', label: 'Sign out', icon: 'sign-out' }])
+    groups.push([{ action: 'sign-out', label: t('menu.signOut'), icon: 'sign-out' }])
     if (r.canInspect)
-      groups.push([{ action: 'inspect', label: 'Inspect element', icon: 'code' }])
+      groups.push([{ action: 'inspect', label: t('menu.inspect'), icon: 'code' }])
 
     return groups
   }
@@ -245,8 +263,7 @@
   async function submitGoto(): Promise<void> {
     const result = await window.bsc.goToUrl(gotoText)
     if (result === 'invalid') {
-      gotoError =
-        'That doesn’t look like a link. Try a SoundCloud address, or a path like artist/track.'
+      gotoError = t('menu.goTo.notALink')
       inputEl?.select()
       return
     }
@@ -334,7 +351,7 @@
   <button
     type="button"
     class="backdrop"
-    aria-label="Close menu"
+    aria-label={t('menu.close')}
     tabindex="-1"
     onpointerdown={close}
   ></button>
@@ -351,7 +368,7 @@
         onkeydown={onMenuKey}
         onpointerleave={() => (active = -1)}
       >
-        {#if note}<div class="note" aria-hidden="true">{note}</div>{/if}
+        {#if note}<div class="note" aria-hidden="true"><bdi>{note}</bdi></div>{/if}
 
         {#each entries as entry, i (i)}
           {#if i > 0 && entry.group !== entries[i - 1]?.group}
@@ -388,7 +405,7 @@
       class="prompt"
       role="dialog"
       aria-modal="true"
-      aria-label="Go to URL"
+      aria-label={t('menu.goTo.name')}
       data-bsc-go-to
       in:fly={{ y: 14, duration: DIALOG_MS, easing: cubicOut }}
     >
@@ -398,11 +415,12 @@
           void submitGoto()
         }}
       >
-        <label for="go-to">Go to</label>
+        <label for="go-to">{t('menu.goTo.label')}</label>
         <div class="row">
           <input
             id="go-to"
             type="text"
+            dir="ltr"
             placeholder="soundcloud.com/…"
             autocomplete="off"
             spellcheck="false"
@@ -410,10 +428,10 @@
             bind:value={gotoText}
             bind:this={inputEl}
           />
-          <button type="submit" class="go">Go</button>
+          <button type="submit" class="go">{t('menu.goTo.go')}</button>
         </div>
         <p id="go-to-hint" class="hint" class:error={gotoError !== ''} aria-live="polite">
-          {gotoError || 'A SoundCloud link or path. Other sites open in your browser.'}
+          {gotoError || t('menu.goTo.hint')}
         </p>
       </form>
     </div>
@@ -510,7 +528,7 @@
     background: transparent;
     color: var(--bsc-text-primary);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: default;
   }
 

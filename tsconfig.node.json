@@ -6,7 +6,8 @@
     "src/main/**/*.ts",
     "src/shared/**/*.ts",
     // lyrics.ts reads the app's version from it. `composite` requires every imported file here.
-    "package.json"
+    "package.json",
+    "resources/languages/en.json"
   ],
   "compilerOptions": {
     "composite": true,

@@ -1,8 +1,5 @@
-import { mount } from 'svelte'
 import '../tokens.css'
+import { startView } from '../lib/start-view'
 import Header from './Header.svelte'
 
-const target = document.getElementById('app')
-if (!target) throw new Error('#app is missing from header/index.html')
-
-mount(Header, { target })
+startView(Header)

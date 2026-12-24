@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { t } from '@shared/language'
   import {
     joinKeys,
     keyLabels,
@@ -163,15 +164,19 @@
 <div class="keys" bind:this={box} data-bsc-keys>
   {#each keys as combo, i (i)}
     <!-- Two combinations read as two, not as one long one. -->
-    {#if i > 0}<span class="or" aria-hidden="true">or</span>{/if}
+    {#if i > 0}<span class="or" aria-hidden="true">{t('shortcuts.or')}</span>{/if}
     {#if recording === i}
       {@render listening(i)}
     {:else}
       <button
         id={i === 0 ? id : undefined}
         class="combo"
-        aria-label={`${label}: ${keyText(combo, platform)}. Press to change`}
-        title="Change"
+        dir="ltr"
+        aria-label={t('shortcuts.changeName', {
+          shortcut: label,
+          keys: keyText(combo, platform)
+        })}
+        title={t('shortcuts.change')}
         onclick={() => start(i)}
       >
         {#each keyLabels(combo, platform) as part, p (p)}<kbd>{part}</kbd>{/each}
@@ -181,8 +186,11 @@
   {#if recording === keys.length}
     {@render listening(keys.length)}
   {:else if keys.length === 0}
-    <button {id} class="set" aria-label={`Set a key for ${label}`} onclick={() => start(0)}
-      >Set a key</button
+    <button
+      {id}
+      class="set"
+      aria-label={t('shortcuts.setName', { shortcut: label })}
+      onclick={() => start(0)}>{t('shortcuts.set')}</button
     >
   {/if}
   <!-- "+" has a column of its own, held empty when it is not offered, so every row's keys end on
@@ -190,8 +198,8 @@
   {#if keys.length > 0 && keys.length < MAX_KEYS && recording === null}
     <button
       class="add"
-      aria-label={`Add another key for ${label}`}
-      title="Add another key"
+      aria-label={t('shortcuts.addName', { shortcut: label })}
+      title={t('shortcuts.add')}
       onclick={() => start(keys.length)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
@@ -207,7 +215,8 @@
     bind:this={listener}
     id={slot === 0 ? id : undefined}
     class="listening"
-    aria-label={`Press the new keys for ${label}`}
+    dir="ltr"
+    aria-label={t('shortcuts.listeningName', { shortcut: label })}
     aria-describedby={describedBy}
     onkeydown={onKey}
     onkeyup={onKeyUp}
@@ -216,7 +225,7 @@
     {#if holding.length > 0}
       {#each holding as part (part)}<kbd>{part}</kbd>{/each}<span class="more">…</span>
     {:else}
-      Press keys…
+      {t('shortcuts.listening')}
     {/if}
   </button>
 {/snippet}

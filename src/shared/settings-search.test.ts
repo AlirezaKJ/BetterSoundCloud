@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   attributeSelector,
   markMatches,
-  OTHER_ENTRIES,
+  otherEntries,
   searchSettings,
   searchWords
 } from './settings-search'
@@ -129,9 +129,9 @@ describe('attributeSelector', () => {
   })
 })
 
-describe('OTHER_ENTRIES', () => {
+describe('otherEntries', () => {
   it('each lands on a row by a selector', () => {
-    for (const entry of OTHER_ENTRIES)
+    for (const entry of otherEntries())
       expect(entry.target).toMatch(/^\[data-bsc-[a-z-]+(=".+")?\]$/)
   })
 })

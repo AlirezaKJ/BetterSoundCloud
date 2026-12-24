@@ -130,8 +130,8 @@ describe('describeAudioStop', () => {
     )
     expect(describeAudioStop('no-sound')).toContain('Turn this plugin off and on')
     // Every plugin with the permission reads it, so it names Pitch, not "this plugin".
-    expect(describeAudioStop('pitch-failed', 'CompileError')).toContain(
-      'pitch shifter couldn’t start (CompileError)'
+    expect(describeAudioStop('pitch-failed', 'CompileError')).toMatch(
+      /pitch shifter couldn’t start.*\(CompileError\)$/
     )
     expect(describeAudioStop('pitch-failed')).toContain('Turn Pitch off and on')
   })

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import { t } from '@shared/language'
 
   /*
    * Settings → Advanced, after its ordinary rows: putting the settings back to their defaults,
@@ -32,36 +33,27 @@
   const ROWS: Row[] = [
     {
       action: 'settings',
-      label: 'Reset settings',
-      help: 'Puts every setting outside Plugins back to its default.',
-      open: 'Reset settings…',
-      question: 'Reset every setting to its default?',
-      explanation:
-        'Everything in General, Appearance, Themes, Discord, Shortcuts and Advanced goes back ' +
-        'to how it was when BetterSoundCloud was installed. Your plugins and their settings, ' +
-        'the Last.fm connection, the files in your themes folder and your SoundCloud sign-in ' +
-        'stay as they are.',
-      confirm: 'Reset settings',
-      working: 'Resetting…',
-      done: 'Done: every setting is back to its default.',
-      failed: 'Couldn’t reset the settings. Try again.'
+      label: t('reset.settings.title'),
+      help: t('reset.settings.help'),
+      open: t('reset.settings.open'),
+      question: t('reset.settings.question'),
+      explanation: t('reset.settings.explanation'),
+      confirm: t('reset.settings.confirm'),
+      working: t('reset.settings.working'),
+      done: t('reset.settings.done'),
+      failed: t('reset.settings.failed')
     },
     {
       action: 'site-data',
-      label: 'Clear cache and site data',
-      help:
-        'Signs you out of SoundCloud. Try this first if SoundCloud keeps saying you’ve been ' +
-        'blocked, or its page won’t load properly.',
-      open: 'Clear…',
-      question: 'Clear SoundCloud’s data and sign out?',
-      explanation:
-        'This removes the cookies, stored data and cached files SoundCloud keeps on this ' +
-        'computer, then opens SoundCloud again, signed out. Your settings, plugins and Last.fm ' +
-        'connection stay.',
-      confirm: 'Clear and sign out',
-      working: 'Clearing…',
-      done: 'Done. SoundCloud is opening again, signed out.',
-      failed: 'Couldn’t clear SoundCloud’s data. Try again.'
+      label: t('reset.siteData.title'),
+      help: t('reset.siteData.help'),
+      open: t('reset.siteData.open'),
+      question: t('reset.siteData.question'),
+      explanation: t('reset.siteData.explanation'),
+      confirm: t('reset.siteData.confirm'),
+      working: t('reset.siteData.working'),
+      done: t('reset.siteData.done'),
+      failed: t('reset.siteData.failed')
     }
   ]
 
@@ -114,7 +106,9 @@
             <button type="button" class="default" onclick={() => run(row.action)}
               >{row.confirm}</button
             >
-            <button type="button" onclick={() => (phases[row.action] = 'idle')}>Cancel</button>
+            <button type="button" onclick={() => (phases[row.action] = 'idle')}
+              >{t('common.cancel')}</button
+            >
           </div>
         </div>
       {:else if phase === 'done' || phase === 'failed'}

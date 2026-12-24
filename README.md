@@ -289,7 +289,13 @@ analytics.
 installed (installer, portable, AppImage, `.deb` or `.rpm`) and your system: they fail in
 different ways.
 
+**Can I have it in my language?** The next version makes that possible: a language is one text file,
+and you need no code to write one ([guide](docs/TRANSLATING.md)). It covers BetterSoundCloud's own
+bar, panels and menus. SoundCloud's page is in whatever language SoundCloud gives it.
+
 ## Contributing
+
+Translating it into your language: [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 Building from source, the rules every change is reviewed against, and how releases are made:
 [CONTRIBUTING.md](CONTRIBUTING.md).

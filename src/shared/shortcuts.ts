@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * Keys: how a key combination is named, stored and compared, and which ones may be used. Pure, so
  * main (which listens for them) and Settings (which records them) follow the same rules, and the
@@ -253,14 +255,14 @@ export function describeRefusal(why: Refusal, platform: string): string {
   switch (why) {
     case 'alone':
       return platform === 'darwin'
-        ? 'Add ⌘, ⌥ or ⌃, or use an F key: on its own it would fire while you type.'
-        : 'Add Ctrl or Alt, or use an F key: on its own it would fire while you type.'
+        ? t('shortcuts.refused.aloneMac')
+        : t('shortcuts.refused.alone')
     case 'media':
-      return 'Your keyboard’s media keys already work. Pick another key.'
+      return t('shortcuts.refused.media')
     case 'editing':
-      return 'Every text box needs that key for copying, pasting or undoing. Pick another.'
+      return t('shortcuts.refused.editing')
     case 'system':
-      return 'Your system keeps that key for itself. Pick another.'
+      return t('shortcuts.refused.system')
   }
 }
 
@@ -348,24 +350,24 @@ export function describeShortcutStatus(
   if (state === 'ready') return null
   if (state === 'no-helper') {
     return {
-      state: 'Can’t reach SoundCloud.',
-      rest: 'This build has no media helper; the release builds have it.'
+      state: t('shortcuts.noHelper.state'),
+      rest: t('shortcuts.noHelper.rest')
     }
   }
   if (state === 'no-mixer') {
     return {
-      state: 'No volume control.',
-      rest: 'These keys need PulseAudio’s pactl, which this computer doesn’t have.'
+      state: t('shortcuts.noMixer.state'),
+      rest: t('shortcuts.noMixer.rest')
     }
   }
-  return { state: 'Not on this system yet.', rest: 'These keys work on Windows and Linux.' }
+  return { state: t('shortcuts.unsupported.state'), rest: t('shortcuts.unsupported.rest') }
 }
 
 /** What a row says about a combination another app holds, under its "Also in other apps". */
 export function describeTaken(keys: string, platform: string): StatusLine {
   return {
-    state: `${keyText(keys, platform)} is taken.`,
-    rest: 'Another app has it, so it works only while BetterSoundCloud is in front.'
+    state: t('shortcuts.taken.state', { keys: keyText(keys, platform) }),
+    rest: t('shortcuts.taken.rest')
   }
 }
 

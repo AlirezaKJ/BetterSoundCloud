@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { t } from '@shared/language'
   import type { PluginView } from '@shared/plugins'
   import type { PluginsResult } from '@shared/ipc'
   import StatusText from './StatusText.svelte'
@@ -93,26 +94,26 @@
       case 'off':
         return null
       case 'starting':
-        return { lead: 'Starting…' }
+        return { lead: t('pluginsPage.state.starting') }
       case 'running':
-        return plugin.status ?? { lead: 'On' }
+        return plugin.status ?? { lead: t('pluginsPage.state.on') }
       case 'failed':
-        return { lead: 'Stopped', problem: plugin.problem }
+        return { lead: t('pluginsPage.state.stopped'), problem: plugin.problem }
       case 'needs-approval':
-        return { lead: 'Paused', detail: plugin.problem }
+        return { lead: t('pluginsPage.state.paused'), detail: plugin.problem }
       case 'unavailable':
-        return { lead: 'Can’t be turned on', detail: plugin.problem }
+        return { lead: t('pluginsPage.state.unavailable'), detail: plugin.problem }
       case 'broken':
-        return { lead: 'Can’t load', detail: plugin.problem }
+        return { lead: t('pluginsPage.state.broken'), detail: plugin.problem }
     }
   }
 
   const sourceLabel = (plugin: PluginView): string =>
-    plugin.source === 'bundled' ? 'Built in' : 'From your plugins folder'
+    plugin.source === 'bundled' ? t('pluginsPage.builtIn') : t('pluginsPage.fromFolder')
 </script>
 
 {#if !plugins}
-  <p class="loading">Loading…</p>
+  <p class="loading">{t('common.loading')}</p>
 {:else}
   {#each plugins as plugin (`${plugin.source}:${plugin.id}`)}
     {@const line = stateLine(plugin)}
@@ -133,7 +134,10 @@
         {#if plugin.description}<p class="help">{plugin.description}</p>{/if}
 
         {#if plugin.permissions.length > 0}
-          <ul class="permissions" aria-label={`What ${plugin.name} can do`}>
+          <ul
+            class="permissions"
+            aria-label={t('pluginsPage.permissions', { plugin: plugin.name })}
+          >
             {#each plugin.permissions as permission (permission.text)}
               <li class:missing={!permission.available}>{permission.text}</li>
             {/each}
@@ -155,7 +159,9 @@
 
         {#if plugin.state === 'needs-approval' && confirming !== plugin.id}
           <div class="buttons">
-            <button type="button" onclick={() => ask(plugin.id)}>Review and approve</button>
+            <button type="button" onclick={() => ask(plugin.id)}
+              >{t('pluginsPage.review')}</button
+            >
           </div>
         {:else if plugin.actions.length > 0}
           <div class="buttons">
@@ -175,16 +181,15 @@
           <div
             class="confirm"
             role="group"
-            aria-label={`Turn on ${plugin.name}?`}
+            aria-label={t('pluginsPage.confirm.question', { plugin: plugin.name })}
             data-confirm-for={plugin.id}
             onkeydown={onConfirmKey}
           >
             <p>
-              <strong>Turn on “{plugin.name}”?</strong> It came from your plugins folder, not
-              with BetterSoundCloud.
+              <strong>{t('pluginsPage.confirm.question', { plugin: plugin.name })}</strong>
               {plugin.permissions.length > 0
-                ? 'It will be able to:'
-                : 'It asks for no permissions.'}
+                ? t('pluginsPage.confirm.canDo')
+                : t('pluginsPage.confirm.asksNothing')}
             </p>
             {#if plugin.permissions.length > 0}
               <ul class="permissions">
@@ -193,16 +198,14 @@
                 {/each}
               </ul>
             {/if}
-            <p>
-              Only turn it on if you trust where it came from. A plugin keeps to that list when
-              it uses BetterSoundCloud’s API, but one written to break the rules could do
-              anything a program on this computer can.
-            </p>
+            <p>{t('pluginsPage.confirm.trust')}</p>
             <div class="buttons">
               <button type="button" class="default" onclick={() => setEnabled(plugin.id, true)}
-                >Turn on</button
+                >{t('pluginsPage.confirm.turnOn')}</button
               >
-              <button type="button" onclick={() => (confirming = null)}>Cancel</button>
+              <button type="button" onclick={() => (confirming = null)}
+                >{t('common.cancel')}</button
+              >
             </div>
           </div>
         {/if}
@@ -278,7 +281,7 @@
                       {id}
                       type="password"
                       autocomplete="off"
-                      placeholder={hasValue ? 'Saved — type to replace' : ''}
+                      placeholder={hasValue ? t('pluginsPage.secretSaved') : ''}
                       onchange={(e) => {
                         void setSetting(plugin.id, setting.key, e.currentTarget.value)
                         e.currentTarget.value = ''
@@ -305,19 +308,12 @@
 
   <div class="footer" data-bsc-plugins-footer>
     <button type="button" onclick={() => window.bsc.openPluginsFolder()}
-      >Open plugins folder</button
+      >{t('pluginsPage.openFolder')}</button
     >
     {#if userPlugins.length === 0}
-      <p class="help">
-        None of your own yet. To add one, put its folder in the plugins folder, then come back
-        to this section.
-      </p>
+      <p class="help">{t('pluginsPage.noneYet')}</p>
     {/if}
-    <p class="help">
-      Each plugin runs in a process of its own, so a broken one can’t freeze the app. A plugin
-      lists what it will do, and BetterSoundCloud holds it to that list — but cannot stop a
-      plugin written to break the rules. Only add plugins you trust.
-    </p>
+    <p class="help">{t('pluginsPage.about')}</p>
   </div>
 {/if}
 
@@ -388,7 +384,7 @@
 
   .permissions li {
     position: relative;
-    padding-left: 14px;
+    padding-inline-start: 14px;
   }
 
   /* Whole pixels: at 0.7em the 1px line landed between pixels and some dashes drew heavier. */
@@ -396,7 +392,7 @@
     content: '';
     position: absolute;
     top: 8px;
-    left: 2px;
+    inset-inline-start: 2px;
     width: 6px;
     height: 1px;
     background: currentcolor;
@@ -540,8 +536,8 @@
   /* A plugin's own settings, set in from its row so they read as belonging to it. */
   .settings {
     margin-top: 10px;
-    padding-left: 12px;
-    border-left: 1px solid var(--bsc-border);
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--bsc-border);
   }
 
   .setting {

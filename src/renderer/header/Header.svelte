@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { t } from '@shared/language'
   import type { NavState, WindowState } from '@shared/ipc'
   import WindowControls from '../lib/WindowControls.svelte'
 
@@ -26,7 +27,10 @@
   <li> elements into SoundCloud's own React-managed `.header__navMenu` and overwrote
   `innerHTML` on three live React nodes.
 -->
+<!-- Always left to right: the bar lines up with SoundCloud's page, which is, and gives way to the
+     window buttons in SoundCloud's own header, at its right. -->
 <header
+  dir="ltr"
   data-bsc-header
   data-loading={nav.loading}
   class:macos={window.bsc.platform === 'darwin'}
@@ -34,16 +38,16 @@
 >
   <div class="nav" data-bsc-header-nav>
     <button
-      title="Back"
-      aria-label="Back"
+      title={t('common.back')}
+      aria-label={t('common.back')}
       disabled={!nav.canGoBack}
       onclick={() => window.bsc.back()}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
     </button>
     <button
-      title="Forward"
-      aria-label="Forward"
+      title={t('common.forward')}
+      aria-label={t('common.forward')}
       disabled={!nav.canGoForward}
       onclick={() => window.bsc.forward()}
     >
@@ -55,8 +59,8 @@
     -->
     <button
       data-bsc-header-reload
-      title={nav.loading ? 'Stop' : 'Reload'}
-      aria-label={nav.loading ? 'Stop loading' : 'Reload'}
+      title={nav.loading ? t('header.stop') : t('common.reload')}
+      aria-label={nav.loading ? t('header.stopLoading') : t('common.reload')}
       onclick={() => (nav.loading ? window.bsc.stop() : window.bsc.reload())}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -83,8 +87,8 @@
       inside SoundCloud's own header. The button to come back sits there.
     -->
     <button
-      title="Hide this bar"
-      aria-label="Hide the BetterSoundCloud bar"
+      title={t('header.hideThisBar')}
+      aria-label={t('header.hideBar')}
       onclick={() => window.bsc.toggleMenuBar()}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -99,7 +103,11 @@
       reads as a brightness or theme control — and BetterSoundCloud has no theme toggle in
       the header; appearance lives inside settings.
     -->
-    <button title="Settings" aria-label="Settings" onclick={() => window.bsc.toggleSettings()}>
+    <button
+      title={t('common.settings')}
+      aria-label={t('common.settings')}
+      onclick={() => window.bsc.toggleSettings()}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.1" />
         <path

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '@shared/language'
+
   /*
    * The status line's words, in the one way the panel draws them (DESIGN.md, "The status
    * line"): the state in bold Ink, a full stop, the rest in Muted Ink — and a problem, when
@@ -8,7 +10,7 @@
   let { lead, detail = '', problem = '' }: Props = $props()
 
   /** "Connected. Showing …": a full stop between the two, unless the lead ends in one. */
-  const joiner = $derived(/[.…!?]$/.test(lead) ? ' ' : '. ')
+  const joiner = $derived(/[.…!?。！？।؟]$/.test(lead) ? ' ' : `${t('common.fullStop')} `)
 </script>
 
 <p><strong>{lead}</strong>{detail ? `${joiner}${detail}` : ''}</p>

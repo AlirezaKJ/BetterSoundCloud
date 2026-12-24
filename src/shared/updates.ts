@@ -1,3 +1,5 @@
+import { t } from './language'
+
 /**
  * Updating BetterSoundCloud: what kind of install this is, what the updater is doing, and every
  * word the user sees about it. Pure, so main and the settings panel share one copy and it is
@@ -123,26 +125,29 @@ export type UpdateMessage = {
   action: { action: UpdateAction; label: string } | null
 }
 
-const CHECK_NOW = { action: 'check', label: 'Check now' } as const
+const checkNow = (): UpdateMessage['action'] => ({
+  action: 'check',
+  label: t('updates.button.check')
+})
 
 /** How a copy that can only be told should get the new version. */
 function howToGet(kind: InstallKind): string {
   switch (kind) {
     case 'portable':
-      return 'This portable copy can’t replace itself, so download the new one.'
+      return t('updates.howToGet.portable')
     case 'deb':
-      return 'Download the new .deb and install it the way you installed this one.'
+      return t('updates.howToGet.package', { file: '.deb' })
     case 'rpm':
-      return 'Download the new .rpm and install it the way you installed this one.'
+      return t('updates.howToGet.package', { file: '.rpm' })
     default:
-      return 'Download it from GitHub.'
+      return t('updates.howToGet.github')
   }
 }
 
 function describeFailure(failure: UpdateFailure): string {
   return failure.kind === 'offline'
-    ? 'You seem to be offline.'
-    : `The updater said: ${failure.message}`
+    ? t('updates.offline')
+    : t('updates.updaterSaid', { message: failure.message })
 }
 
 export function describeUpdateStatus(status: UpdateStatus): UpdateMessage {
@@ -151,64 +156,56 @@ export function describeUpdateStatus(status: UpdateStatus): UpdateMessage {
     case 'not-here':
       return status.kind === 'source'
         ? {
-            lead: 'Running from source',
-            detail: 'Only the installed app updates itself.',
+            lead: t('updates.source.state'),
+            detail: t('updates.source.rest'),
             problem: '',
             action: null
           }
         : {
-            lead: 'Updated elsewhere',
-            detail:
-              'This copy wasn’t installed from a BetterSoundCloud release, so whatever installed it keeps it up to date.',
+            lead: t('updates.elsewhere.state'),
+            detail: t('updates.elsewhere.rest'),
             problem: '',
             action: null
           }
 
     case 'idle':
-      return status.auto
-        ? {
-            lead: `You have ${current}`,
-            detail: 'It looks for a newer version shortly after starting.',
-            problem: '',
-            action: CHECK_NOW
-          }
-        : {
-            lead: `You have ${current}`,
-            detail: 'Nothing is checked until you ask.',
-            problem: '',
-            action: CHECK_NOW
-          }
+      return {
+        lead: t('updates.youHave.state', { version: current }),
+        detail: status.auto ? t('updates.youHave.auto') : t('updates.youHave.manual'),
+        problem: '',
+        action: checkNow()
+      }
 
     case 'checking':
-      return { lead: 'Checking…', detail: '', problem: '', action: null }
+      return { lead: t('updates.checking'), detail: '', problem: '', action: null }
 
     case 'current':
       return {
-        lead: 'Up to date',
-        detail: `${current} is the newest version.`,
+        lead: t('updates.current.state'),
+        detail: t('updates.current.rest', { version: current }),
         problem: '',
-        action: CHECK_NOW
+        action: checkNow()
       }
 
     case 'available':
       return updateReach(status.kind) === 'install'
         ? {
-            lead: `${status.version} is available`,
-            detail: `You have ${current}.`,
+            lead: t('updates.available.state', { version: status.version }),
+            detail: t('updates.available.rest', { version: current }),
             problem: '',
-            action: { action: 'download', label: 'Download and install' }
+            action: { action: 'download', label: t('updates.button.download') }
           }
         : {
-            lead: `${status.version} is available`,
+            lead: t('updates.available.state', { version: status.version }),
             detail: howToGet(status.kind),
             problem: '',
-            action: { action: 'open-release', label: 'Open download page' }
+            action: { action: 'open-release', label: t('updates.button.openPage') }
           }
 
     case 'downloading':
       return {
         // The ellipsis, as in "Checking…", also keeps the line from reading "0.8.1. 42%".
-        lead: `Downloading ${status.version}…`,
+        lead: t('updates.downloading', { version: status.version }),
         detail: status.percent === null ? '' : `${status.percent}%`,
         problem: '',
         action: null
@@ -216,27 +213,27 @@ export function describeUpdateStatus(status: UpdateStatus): UpdateMessage {
 
     case 'ready':
       return {
-        lead: `${status.version} is ready`,
-        detail: status.auto
-          ? 'Restart now, or it installs the next time you quit.'
-          : 'Restart now to install it.',
+        lead: t('updates.ready.state', { version: status.version }),
+        detail: status.auto ? t('updates.ready.auto') : t('updates.ready.manual'),
         problem: '',
-        action: { action: 'install', label: 'Restart now' }
+        action: { action: 'install', label: t('common.restartNow') }
       }
 
     case 'failed':
       return status.during === 'download'
         ? {
-            lead: `Couldn’t download ${status.version ?? 'the update'}`,
+            lead: status.version
+              ? t('updates.downloadFailedOf', { version: status.version })
+              : t('updates.downloadFailed'),
             detail: '',
             problem: describeFailure(status.failure),
-            action: { action: 'download', label: 'Try again' }
+            action: { action: 'download', label: t('common.tryAgain') }
           }
         : {
-            lead: 'Couldn’t check for updates',
+            lead: t('updates.checkFailed'),
             detail: '',
             problem: describeFailure(status.failure),
-            action: { action: 'check', label: 'Try again' }
+            action: { action: 'check', label: t('common.tryAgain') }
           }
   }
 }
@@ -250,15 +247,15 @@ export function updateNotification(
 ): { title: string; body: string } | null {
   if (status.state === 'ready') {
     return {
-      title: `BetterSoundCloud ${status.version} is ready`,
+      title: t('updates.notification.ready', { version: status.version }),
       body: status.auto
-        ? 'Restart to update, or it installs the next time you quit.'
-        : 'Restart to update.'
+        ? t('updates.notification.readyAuto')
+        : t('updates.notification.readyManual')
     }
   }
   if (status.state === 'available' && updateReach(status.kind) === 'tell') {
     return {
-      title: `BetterSoundCloud ${status.version} is available`,
+      title: t('updates.notification.available', { version: status.version }),
       body: howToGet(status.kind)
     }
   }
@@ -291,7 +288,7 @@ export function readUpdateError(error: unknown): { kind: 'no-update' } | UpdateF
   // electron-updater's messages run to stack traces and whole XML feeds; the first line is the
   // part a person can read.
   const firstLine = message.split('\n')[0]?.trim() ?? ''
-  return { kind: 'other', message: firstLine.slice(0, 200) || 'An unknown error.' }
+  return { kind: 'other', message: firstLine.slice(0, 200) || t('updates.unknownError') }
 }
 
 const REPO = 'https://github.com/AlirezaKJ/BetterSoundCloud'

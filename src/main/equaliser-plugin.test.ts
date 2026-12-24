@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { runPlugin } from './plugin-sandbox'
+import { builtInWords } from './plugin-words'
 import type { Bridge } from './plugin-sandbox'
 import type { PluginStatus } from '@shared/plugin-api'
 import { readManifest } from '@shared/plugins'
@@ -41,6 +42,7 @@ async function run(curve: string) {
   const plugin = await runPlugin(
     {
       id: 'equaliser',
+      words: builtInWords('equaliser'),
       version: '1.0.0',
       code: CODE,
       filename: 'equaliser/index.js',

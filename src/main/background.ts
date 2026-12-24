@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'no
 import { dirname, join } from 'node:path'
 import { app, dialog, nativeImage } from 'electron'
 import type { BaseWindow } from 'electron'
+import { t } from '@shared/language'
 import { isDev } from './env'
 
 /**
@@ -79,11 +80,11 @@ export function pictureThumbnail(): string | null {
 /** Ask for a picture with the system's open dialog, then store it. */
 export async function choosePicture(window: BaseWindow): Promise<ChooseResult> {
   const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-    title: 'Choose a background picture',
+    title: t('background.dialog.title'),
     properties: ['openFile'],
     // JPEG and PNG only: they are what Electron can decode here, and decoding is how the
     // picture gets shrunk. Anything else would have to go into the page as it came.
-    filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png'] }]
+    filters: [{ name: t('background.dialog.pictures'), extensions: ['jpg', 'jpeg', 'png'] }]
   })
   const path = filePaths[0]
   if (canceled || !path) return { status: 'cancelled' }
@@ -94,15 +95,15 @@ export async function choosePicture(window: BaseWindow): Promise<ChooseResult> {
 export function storePicture(path: string): ChooseResult {
   try {
     if (statSync(path).size > PICTURE_MAX_BYTES) {
-      return { status: 'failed', error: 'That picture is too large. Choose one under 50 MB.' }
+      return { status: 'failed', error: t('background.error.tooLarge') }
     }
   } catch {
-    return { status: 'failed', error: 'That file could not be opened.' }
+    return { status: 'failed', error: t('background.error.cannotOpen') }
   }
 
   const image = nativeImage.createFromPath(path)
   if (image.isEmpty()) {
-    return { status: 'failed', error: 'That file is not a picture BetterSoundCloud can read.' }
+    return { status: 'failed', error: t('background.error.notAPicture') }
   }
 
   const size = image.getSize()
@@ -117,7 +118,10 @@ export function storePicture(path: string): ChooseResult {
     writeFileSync(`${target}.tmp`, jpeg)
     renameSync(`${target}.tmp`, target)
   } catch (error) {
-    return { status: 'failed', error: `The picture could not be saved: ${String(error)}` }
+    return {
+      status: 'failed',
+      error: t('background.error.notSaved', { reason: String(error) })
+    }
   }
   cached = null
   if (isDev) {

@@ -4,6 +4,14 @@ Each version's entry is also its release notes on GitHub.
 
 ## Next (not released yet)
 
+- **BetterSoundCloud can speak your language** (Settings → General → Language,
+  [#140](https://github.com/AlirezaKJ/BetterSoundCloud/issues/140)). Its bar, panels, menus and
+  built-in plugins can now be translated, and follow your computer's language when there is a
+  translation for it. This version has English only; adding a language is one text file, which you
+  can try in the installed app without building anything
+  ([how](https://github.com/AlirezaKJ/BetterSoundCloud/blob/main/docs/TRANSLATING.md)). Languages
+  written from right to left turn the panels round. SoundCloud's own page keeps the language
+  SoundCloud gives it.
 - **The track downloader is back** (Settings → Plugins → Downloader). Turned on, it puts a
   download button in the play bar, which saves what's playing to your Downloads folder, as MP3
   where SoundCloud offers it and AAC (`.m4a`) otherwise; a notification says it's saved, and
@@ -51,8 +59,10 @@ To @Jeter361, whose pull requests brought cookies.txt files to the browser sign-
 reload ([#129](https://github.com/AlirezaKJ/BetterSoundCloud/pull/129)) and put the visualizer
 behind the page ([#131](https://github.com/AlirezaKJ/BetterSoundCloud/pull/131)); to @ApOTaG,
 who brought back the track downloader
-([#133](https://github.com/AlirezaKJ/BetterSoundCloud/pull/133)); and to @nosoulvalentine, whose report of Last.fm no longer saving plays
-([#132](https://github.com/AlirezaKJ/BetterSoundCloud/issues/132)) led to its cause.
+([#133](https://github.com/AlirezaKJ/BetterSoundCloud/pull/133)); to @nosoulvalentine, whose report of Last.fm no longer saving plays
+([#132](https://github.com/AlirezaKJ/BetterSoundCloud/issues/132)) led to its cause; and to
+@ppshhhtam, whose request to translate the app
+([#140](https://github.com/AlirezaKJ/BetterSoundCloud/issues/140)) made room for every language.
 
 ## 0.9.0 (2026-11-16)
 
